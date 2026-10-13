@@ -147,27 +147,11 @@ export default function Friends() {
               {filteredFollowers.map(follower => {
                 const isFollowingBack = friends.some(friend => friend.id === follower.id);
                 return (
-                  <div
-                    className="universe-friend-card"
-                    key={follower.id}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: '12px'
-                    }}
-                  >
+                  <div className="universe-friend-card universe-follower-card" key={follower.id}>
                     <Link
                       to={`/friend/${follower.id}`}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '12px',
-                        textDecoration: 'none',
-                        color: 'inherit',
-                        flex: 1,
-                        minWidth: 0
-                      }}
+                      className="universe-follower-identity"
+                      aria-label={`View ${displayName(follower.displayName)}'s wishlist`}
                     >
                       <span className="universe-avatar">
                         {follower.photoURL ? (
@@ -176,93 +160,48 @@ export default function Friends() {
                           displayName(follower.displayName).charAt(0)
                         )}
                       </span>
-                      <div style={{ minWidth: 0 }}>
-                        <h3
-                          style={{
-                            margin: 0,
-                            fontSize: '1rem',
-                            whiteSpace: 'nowrap',
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis'
-                          }}
-                        >
-                          {displayName(follower.displayName)}
-                        </h3>
-                        <p
-                          style={{
-                            margin: 0,
-                            fontSize: '0.8rem',
-                            color: 'var(--color-text-secondary)',
-                            whiteSpace: 'nowrap',
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis'
-                          }}
-                        >
-                          {follower.username ? `@${follower.username}` : 'Follower'}
-                        </p>
+                      <div className="universe-follower-meta">
+                        <h3>{displayName(follower.displayName)}</h3>
+                        <p>{follower.username ? `@${follower.username}` : 'Follower'}</p>
                       </div>
+                      <span className="universe-follower-arrow" aria-hidden="true">
+                        <ArrowUpRight size={18} />
+                      </span>
                     </Link>
 
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
-                      {isFollowingBack ? (
-                        <span
-                          className="pill-badge"
-                          style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '4px',
-                            fontSize: '0.75rem',
-                            padding: '4px 10px',
-                            borderRadius: '9999px',
-                            background: 'rgba(var(--aura-accent-rgb), 0.12)',
-                            color: 'var(--color-accent-primary)',
-                            border: '1px solid rgba(var(--aura-accent-rgb), 0.3)'
-                          }}
-                        >
-                          <Check size={13} /> Following
-                        </span>
-                      ) : (
-                        <button
-                          type="button"
-                          className="btn-glossy"
-                          onClick={() => handleFollowBack(follower.id)}
-                          disabled={followingBackId === follower.id}
-                          style={{
-                            fontSize: '0.78rem',
-                            padding: '6px 12px',
-                            gap: '4px',
-                            color: 'var(--color-accent-primary)',
-                            border: '1px solid rgba(var(--aura-accent-rgb), 0.35)'
-                          }}
-                        >
-                          {followingBackId === follower.id ? (
-                            'Following…'
-                          ) : (
-                            <>
-                              <UserPlus size={14} /> Follow back
-                            </>
-                          )}
-                        </button>
-                      )}
-                      <Link
-                        to={`/friend/${follower.id}`}
-                        aria-label={`View ${displayName(follower.displayName)}'s list`}
-                        style={{
-                          color: 'var(--color-text-secondary)',
-                          display: 'flex',
-                          alignItems: 'center',
-                          padding: '4px'
-                        }}
-                      >
-                        <ArrowUpRight size={18} />
-                      </Link>
+                    <div className="universe-follower-actions">
+                      <div className="universe-follower-status">
+                        {isFollowingBack ? (
+                          <span className="pill-badge universe-following-badge">
+                            <Check size={13} aria-hidden="true" />
+                            <span>Following</span>
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            className="btn-glossy universe-follow-back-btn"
+                            onClick={() => handleFollowBack(follower.id)}
+                            disabled={followingBackId === follower.id}
+                          >
+                            {followingBackId === follower.id ? (
+                              'Following…'
+                            ) : (
+                              <>
+                                <UserPlus size={14} aria-hidden="true" />
+                                <span>Follow back</span>
+                              </>
+                            )}
+                          </button>
+                        )}
+                      </div>
+
                       <button
                         type="button"
                         className="aura-remove-follower"
                         aria-label={`Remove ${displayName(follower.displayName)} from your followers`}
                         onClick={() => { setRemoveError(''); setPendingRemoval(follower); }}
                       >
-                        <UserX size={13} aria-hidden="true" />
+                        <UserX size={14} aria-hidden="true" />
                         <span>Remove</span>
                       </button>
                     </div>

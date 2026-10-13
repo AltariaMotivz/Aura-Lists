@@ -115,27 +115,163 @@
 .page-loading { padding: 48px 24px; color: var(--color-text-secondary); text-align: center; }
 .portal-core { background: radial-gradient(circle at 28% 22%,#fff,rgba(var(--aura-secondary-rgb),1) 25%,rgba(var(--aura-alt-rgb),.6) 55%,#111e36 85%); }
 
-/* --- Remove Follower (subtle pill that only warms to danger on intent) --- */
-.aura-remove-follower {
-  display: inline-flex; align-items: center; gap: 4px;
-  padding: 5px 10px; border-radius: var(--radius-pill, 9999px);
-  font: 600 .72rem var(--font-body); letter-spacing: .2px;
+/* --- Follower Card Layout & Social Controls --- */
+.universe-follower-card {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  justify-content: space-between !important;
+  gap: 14px !important;
+  cursor: default !important;
+  padding: 20px !important;
+}
+
+.universe-follower-identity {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-decoration: none;
+  color: inherit;
+  min-width: 0;
+  width: 100%;
+  border-radius: var(--radius-sm);
+}
+
+.universe-follower-identity:hover .universe-follower-arrow {
+  color: var(--color-accent-primary);
+  transform: translate(2px, -2px);
+}
+
+.universe-follower-identity:hover .universe-avatar {
+  border-color: rgba(var(--aura-accent-rgb), 0.6);
+  box-shadow: 0 0 24px rgba(var(--aura-accent-rgb), 0.25);
+}
+
+.universe-follower-meta {
+  flex: 1;
+  min-width: 0;
+}
+
+.universe-follower-meta h3 {
+  margin: 0;
+  font-size: 1rem;
+  font-family: var(--font-heading);
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--color-text-primary);
+}
+
+.universe-follower-meta p {
+  margin: 2px 0 0;
+  font-size: 0.8rem;
   color: var(--color-text-secondary);
-  background: linear-gradient(135deg, rgba(var(--aura-secondary-rgb),.06), rgba(var(--aura-alt-rgb),.05));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.universe-follower-arrow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-text-secondary);
+  flex-shrink: 0;
+  padding: 2px;
+  transition: transform 200ms ease, color 200ms ease;
+}
+
+.universe-follower-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding-top: 12px;
+  border-top: 1px solid rgba(var(--aura-secondary-rgb), 0.14);
+}
+
+.universe-follower-status {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.universe-following-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.78rem;
+  font-weight: 500;
+  padding: 6px 12px;
+  border-radius: var(--radius-pill, 9999px);
+  background: rgba(var(--aura-accent-rgb), 0.12);
+  color: var(--color-accent-primary);
+  border: 1px solid rgba(var(--aura-accent-rgb), 0.32);
+}
+
+.universe-follow-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.78rem;
+  padding: 6px 14px;
+  color: var(--color-accent-primary);
+  border: 1px solid rgba(var(--aura-accent-rgb), 0.38);
+  background: rgba(var(--aura-accent-rgb), 0.08);
+  border-radius: var(--radius-pill, 9999px);
+  min-height: 34px;
+}
+
+.universe-follow-back-btn:hover {
+  background: rgba(var(--aura-accent-rgb), 0.18);
+  border-color: rgba(var(--aura-accent-rgb), 0.6);
+  box-shadow: 0 0 16px rgba(var(--aura-accent-rgb), 0.2);
+}
+
+/* --- Remove Follower (subtle pill with comfortable touch target) --- */
+.aura-remove-follower {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 6px 14px;
+  min-height: 34px;
+  border-radius: var(--radius-pill, 9999px);
+  font: 600 0.78rem var(--font-body);
+  letter-spacing: 0.2px;
+  color: var(--color-text-secondary);
+  background: linear-gradient(135deg, rgba(var(--aura-secondary-rgb), 0.08), rgba(var(--aura-alt-rgb), 0.06));
   border: 1px solid var(--color-border);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
   cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
   transition: color 200ms ease, border-color 200ms ease, background 200ms ease, box-shadow 250ms ease, transform 150ms ease;
 }
+
 .aura-remove-follower:hover, .aura-remove-follower:focus-visible {
   color: var(--color-danger);
-  border-color: color-mix(in srgb, var(--color-danger) 45%, transparent);
-  background: linear-gradient(135deg, color-mix(in srgb, var(--color-danger) 12%, transparent), rgba(var(--aura-alt-rgb),.08));
-  box-shadow: 0 0 16px color-mix(in srgb, var(--color-danger) 22%, transparent), inset 0 1px 0 rgba(255,255,255,.1);
+  border-color: color-mix(in srgb, var(--color-danger) 50%, transparent);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--color-danger) 14%, transparent), rgba(var(--aura-alt-rgb), 0.08));
+  box-shadow: 0 0 18px color-mix(in srgb, var(--color-danger) 25%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.1);
 }
-.aura-remove-follower:focus-visible { outline: 2px solid var(--color-danger); outline-offset: 2px; }
-.aura-remove-follower:active { transform: scale(.96); }
-[data-theme='light'] .aura-remove-follower { box-shadow: var(--shadow-sm); }
+
+.aura-remove-follower:focus-visible {
+  outline: 2px solid var(--color-danger);
+  outline-offset: 2px;
+}
+
+.aura-remove-follower:active {
+  transform: scale(0.96);
+}
+
+[data-theme='light'] .aura-remove-follower {
+  box-shadow: var(--shadow-sm);
+  background: rgba(0, 0, 0, 0.04);
+  border-color: rgba(0, 0, 0, 0.12);
+}
 
 .aura-remove-follower-dialog { text-align: center; max-width: 420px; }
 .aura-remove-follower-dialog h2 { font-family: var(--font-heading); font-size: 1.3rem; line-height: 1.3; margin: 0 0 8px; overflow-wrap: anywhere; }
@@ -146,8 +282,62 @@
   box-shadow: 0 0 0 4px rgba(var(--aura-secondary-rgb),.12), 0 0 28px rgba(var(--aura-alt-rgb),.25);
 }
 
-@media (max-width: 480px) {
-  .aura-remove-follower { padding: 7px; }
-  .aura-remove-follower span { display: none; }
+@media (max-width: 600px) {
+  .universe-follower-card {
+    padding: 14px 16px !important;
+    border-radius: 18px !important;
+    gap: 12px !important;
+  }
+  .universe-follower-identity {
+    gap: 10px;
+  }
+  .universe-follower-identity .universe-avatar {
+    width: 44px !important;
+    height: 44px !important;
+    font-size: 1.1rem !important;
+  }
+  .universe-follower-actions {
+    padding-top: 10px;
+    gap: 8px;
+  }
+  .universe-following-badge {
+    padding: 7px 12px;
+    font-size: 0.78rem;
+    min-height: 38px;
+  }
+  .universe-follow-back-btn {
+    padding: 7px 14px;
+    font-size: 0.78rem;
+    min-height: 38px;
+  }
+  .aura-remove-follower {
+    padding: 7px 14px;
+    font-size: 0.78rem;
+    min-height: 38px;
+  }
+  /* Keep text label fully visible on mobile */
+  .aura-remove-follower span {
+    display: inline !important;
+  }
 }
-@media (prefers-reduced-motion: reduce) { .aura-remove-follower { transition: none; } .aura-remove-follower:active { transform: none; } }
+
+@media (max-width: 360px) {
+  .universe-follower-card {
+    padding: 12px !important;
+  }
+  .universe-follower-actions {
+    gap: 6px;
+  }
+  .universe-following-badge,
+  .universe-follow-back-btn,
+  .aura-remove-follower {
+    padding: 6px 10px;
+    font-size: 0.74rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aura-remove-follower { transition: none; }
+  .aura-remove-follower:active { transform: none; }
+  .universe-follower-arrow { transition: none; }
+}
