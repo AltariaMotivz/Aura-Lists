@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useParams, Link, useOutletContext } from 'react-router-dom';
+import { useParams, Link, useOutletContext, Navigate } from 'react-router-dom';
 import { db } from '../firebase';
 import useWishes from '../hooks/useWishes';
 import { doc, getDoc } from 'firebase/firestore';
@@ -83,6 +83,10 @@ export default function FriendWishlist() {
 
     return () => { isMounted = false; };
   }, [friendId, setActiveCategory]);
+
+  if (isSelf) {
+    return <Navigate to="/my-wishlist" replace />;
+  }
 
   const activeItems = items.filter(item => !item.isArchived && item.status !== 'received');
   const filtered = activeItems.filter(item => (activeCategory === 'All' || item.theme === activeCategory || item.tags?.includes(activeCategory)) && (status === 'All' || (status === 'Claimed' ? item.purchased : !item.purchased)) && `${item.name || ''} ${item.notes || ''}`.toLowerCase().includes(search.trim().toLowerCase()));

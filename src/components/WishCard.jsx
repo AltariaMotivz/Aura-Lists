@@ -27,6 +27,7 @@ const WishCard = ({
   const bodyId = useId();
   const priorityInfo = getPriorityBadgeInfo(item.priority);
   const isArchived = Boolean(item.isArchived || item.status === 'received');
+  const showClaimedStatus = !isOwner && item.purchased;
   const [priorityBusy, setPriorityBusy] = useState(false);
   const [isExpanded, setIsExpanded] = useState(false);
   const [showPurchaseModal, setShowPurchaseModal] = useState(false);
@@ -165,8 +166,8 @@ const WishCard = ({
   };
 
   return (
-    <div onPointerMove={handlePointerMove} data-expanded={isExpanded} className={`aura-enter ${styles.accordionCard} ${tierClass} ${item.purchased && !isArchived ? styles.isClaimed : ''} ${isArchived ? styles.isArchived : ''}`} style={{
-      opacity: isArchived ? 0.95 : (item.purchased ? 0.6 : 1),
+    <div onPointerMove={handlePointerMove} data-expanded={isExpanded} className={`aura-enter ${styles.accordionCard} ${tierClass} ${showClaimedStatus && !isArchived ? styles.isClaimed : ''} ${isArchived ? styles.isArchived : ''}`} style={{
+      opacity: isArchived ? 0.95 : (showClaimedStatus ? 0.6 : 1),
     }}>
 
       {/* Accordion Header (Always Visible) */}
@@ -204,7 +205,7 @@ const WishCard = ({
               <span className={`pill-badge ${styles.receivedBadge}`} style={{ fontSize: '0.75rem', padding: '2px 8px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
                 <PackageCheck size={12} /> Received
               </span>
-            ) : item.purchased ? (
+            ) : showClaimedStatus ? (
               <span className="pill-badge" style={{ background: 'rgba(255,255,255,0.08)', color: 'var(--color-text-secondary)', fontSize: '0.75rem', padding: '2px 8px', display: 'inline-flex', alignItems: 'center' }}>
                 <CheckCircle size={12} style={{ marginRight: '4px' }} /> Claimed
               </span>
@@ -266,11 +267,22 @@ const WishCard = ({
               )
             ) : (
               <>
-                {item.purchased ? (
+                {showClaimedStatus ? (
                   <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', flexWrap: 'wrap' }}>
                     <span className="pill-badge" style={{ background: 'rgba(255,255,255,0.1)', color: 'var(--color-text-secondary)', border: '1px solid rgba(255,255,255,0.1)' }}>
                       <CheckCircle size={16} style={{ marginRight: '6px' }} /> Claimed
                     </span>
+                    {item.link && (
+                      <a
+                        href={item.link}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="btn-glossy"
+                        style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '8px' }}
+                      >
+                        Visit Store <ExternalLink size={16} />
+                      </a>
+                    )}
                     {isGuest && (
                       <button
                         type="button"
@@ -311,28 +323,26 @@ const WishCard = ({
                 {/* Owner Actions */}
                 {isOwner && (
                   <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', flexWrap: 'wrap', marginLeft: 'auto' }}>
-                    {!item.purchased && (
-                      <div className={styles.priorityControlGroup}>
-                        <label htmlFor={`priority-rank-${item.id}`} className={styles.priorityControlLabel}>
-                          <Sparkles size={13} aria-hidden="true" /> Priority:
-                        </label>
-                        <select
-                          id={`priority-rank-${item.id}`}
-                          className={styles.prioritySelect}
-                          value={isValidPriority(item.priority) ? item.priority : ''}
-                          disabled={priorityBusy}
-                          onChange={handlePrioritySelect}
-                          aria-label={`Priority rank for ${item.name}`}
-                        >
-                          <option value="">None</option>
-                          {Array.from({ length: Math.max(allWishes.length, 5) }, (_, i) => i + 1).map(rank => (
-                            <option key={rank} value={rank}>
-                              {rank === 1 ? '👑 #1 Dream' : rank === 2 ? '✨ #2 Most Wanted' : `💫 #${rank}`}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    )}
+                    <div className={styles.priorityControlGroup}>
+                      <label htmlFor={`priority-rank-${item.id}`} className={styles.priorityControlLabel}>
+                        <Sparkles size={13} aria-hidden="true" /> Priority:
+                      </label>
+                      <select
+                        id={`priority-rank-${item.id}`}
+                        className={styles.prioritySelect}
+                        value={isValidPriority(item.priority) ? item.priority : ''}
+                        disabled={priorityBusy}
+                        onChange={handlePrioritySelect}
+                        aria-label={`Priority rank for ${item.name}`}
+                      >
+                        <option value="">None</option>
+                        {Array.from({ length: Math.max(allWishes.length, 5) }, (_, i) => i + 1).map(rank => (
+                          <option key={rank} value={rank}>
+                            {rank === 1 ? '👑 #1 Dream' : rank === 2 ? '✨ #2 Most Wanted' : `💫 #${rank}`}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
 
                     <button
                       type="button"
