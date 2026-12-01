@@ -1,9 +1,11 @@
 import React, { useState, useId } from 'react';
-import { ExternalLink, Edit2, Trash2, CheckCircle, ChevronDown, ChevronUp, AlertTriangle, Sparkles, RotateCcw, PackageCheck, ArchiveRestore } from 'lucide-react';
+import { ArrowUpRight, ExternalLink, Edit2, Trash2, CheckCircle, ChevronDown, ChevronUp, AlertTriangle, Sparkles, RotateCcw, PackageCheck, ArchiveRestore } from 'lucide-react';
 import { db } from '../firebase';
 import { doc, updateDoc, deleteDoc } from 'firebase/firestore';
 import { getPriorityBadgeInfo, applyPriorityChange, isValidPriority } from '../utils/priority';
+import { ALL_LISTS_ID, resolveWishLists } from '../utils/lists';
 import AddWishModal from './AddWishModal';
+import WishListPopover from './WishListPopover';
 import Dialog from './Dialog';
 import styles from './WishCard.module.css';
 
@@ -22,7 +24,9 @@ const WishCard = ({
   isGuest = false,
   onUpdate,
   onExternalClick,
-  allWishes = []
+  allWishes = [],
+  userLists = [],
+  activeListId = ALL_LISTS_ID
 }) => {
   const bodyId = useId();
   const priorityInfo = getPriorityBadgeInfo(item.priority);
@@ -44,6 +48,8 @@ const WishCard = ({
     event.currentTarget.style.setProperty('--card-y', `${(event.clientY - bounds.top) / bounds.height * 100}%`);
   };
   const theme = THEME_ACCENTS[item.theme] || THEME_ACCENTS.Default;
+  const assignedLists = resolveWishLists(item, userLists);
+  const cardIcon = assignedLists[0]?.icon || theme.icon;
 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -172,7 +178,7 @@ const WishCard = ({
 
       {/* Accordion Header (Always Visible) */}
       <div
-        className={styles.accordionHeader}
+        className={`${styles.accordionHeader} ${isExpanded ? styles.accordionHeaderExpanded : ''}`}
         role="button"
         tabIndex={0}
         aria-expanded={isExpanded}
@@ -181,20 +187,29 @@ const WishCard = ({
           if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setIsExpanded(value => !value); }
         }}
         onClick={() => setIsExpanded(value => !value)}
-        style={{
-          display: 'flex', alignItems: 'center', padding: '1.5rem', cursor: 'pointer',
-          gap: '1.5rem', borderBottom: isExpanded ? '1px solid var(--color-glass-border)' : 'none'
-        }}
       >
-        <span className={styles.wishIcon} style={{ fontSize: '2.5rem', filter: 'drop-shadow(0 2px 8px rgba(0,0,0,0.5))' }}>
-          {theme.icon}
+        <span className={styles.wishIcon} style={{ fontSize: '2.2rem', filter: 'drop-shadow(0 2px 8px rgba(0,0,0,0.5))' }}>
+          {cardIcon}
         </span>
 
-        <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
-            <span style={{ fontSize: '0.85rem', color: 'var(--color-text-secondary)', fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase' }}>
-              {item.theme || 'Wish'}
-            </span>
+        <div className={styles.headerMain}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+            {assignedLists.length > 0 ? (
+              assignedLists.map((list) => (
+                <span key={list.id} className={styles.listBadge}>
+                  {list.icon && <span aria-hidden="true">{list.icon}</span>}
+                  <span>{list.name}</span>
+                </span>
+              ))
+            ) : userLists.length > 0 ? (
+              <span className={`${styles.listBadge} ${styles.listBadgeMuted}`}>
+                All Wishes
+              </span>
+            ) : (
+              <span style={{ fontSize: '0.82rem', color: 'var(--color-text-secondary)', fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase' }}>
+                {item.theme || 'Wish'}
+              </span>
+            )}
             {!isArchived && priorityInfo && (
               <span className={`${styles.priorityBadge} ${styles[priorityInfo.className] || ''}`}>
                 <span>{priorityInfo.icon}</span>
@@ -211,28 +226,52 @@ const WishCard = ({
               </span>
             ) : null}
           </div>
-          <h3 className="chromatic-text" style={{ fontSize: '1.4rem', margin: 0, lineHeight: 1.2, overflowWrap: 'anywhere' }}>{item.name}</h3>
+          <h3 className="chromatic-text" style={{ fontSize: '1.3rem', margin: 0, lineHeight: 1.2, overflowWrap: 'anywhere' }}>{item.name}</h3>
+          {!isExpanded && item.notes?.trim() && (
+            <p className={styles.notePreview}>{item.notes.trim()}</p>
+          )}
         </div>
 
-        {item.price && (
-          <div style={{ fontWeight: '700', fontSize: '1.3rem', color: 'var(--color-text-primary)' }}>
-            ${Number(item.price).toFixed(2)}
-          </div>
-        )}
+        <div className={styles.headerMeta}>
+          {item.price && (
+            <div className={styles.price}>
+              ${Number(item.price).toFixed(2)}
+            </div>
+          )}
 
-        <div style={{ color: 'var(--color-text-secondary)', marginLeft: '1rem', display: 'flex', alignItems: 'center' }}>
-          {isExpanded ? <ChevronUp size={24} /> : <ChevronDown size={24} />}
+          {!isExpanded && !isArchived && item.link?.trim() && (
+            <a
+              href={item.link}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={styles.quickStoreBtn}
+              aria-label={`Visit store for ${item.name} (opens in a new tab)`}
+              title="Visit Store"
+              onClick={(e) => {
+                e.stopPropagation();
+                handleStoreRedirect();
+              }}
+              onKeyDown={(e) => e.stopPropagation()}
+            >
+              <span className={styles.quickStoreLabel}>Visit Store</span>
+              <ArrowUpRight size={14} aria-hidden="true" />
+            </a>
+          )}
+
+          <div className={styles.chevron}>
+            {isExpanded ? <ChevronUp size={22} /> : <ChevronDown size={22} />}
+          </div>
         </div>
       </div>
 
       {/* Accordion Body (Expanded) */}
       {isExpanded && (
-        <div id={bodyId} className={styles.accordionBody} style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1.5rem', background: 'var(--field-bg)' }}>
+        <div id={bodyId} className={styles.accordionBody}>
 
-          {item.imageURL && <img className={styles.wishImage} src={item.imageURL} alt={item.name} loading="lazy" onError={event => { event.currentTarget.hidden = true; }} />}
-          {item.notes && (
-            <p style={{ fontSize: '1rem', color: 'var(--color-text-secondary)', lineHeight: '1.6', margin: 0, padding: '1rem', background: 'rgba(255,255,255,0.03)', borderRadius: 'var(--radius-sm)' }}>
-              {item.notes}
+          {item.imageURL?.trim() && <img className={styles.wishImage} src={item.imageURL} alt={item.name} loading="lazy" onError={event => { event.currentTarget.hidden = true; }} />}
+          {item.notes?.trim() && (
+            <p className={styles.noteBox}>
+              {item.notes.trim()}
             </p>
           )}
 
@@ -242,7 +281,7 @@ const WishCard = ({
             </div>
           )}
 
-          <div style={{ display: 'flex', gap: '1rem', alignItems: 'center', flexWrap: 'wrap' }}>
+          <div className={styles.actionBar}>
             {isArchived ? (
               isOwner && (
                 <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', flexWrap: 'wrap', marginLeft: 'auto' }}>
@@ -344,6 +383,13 @@ const WishCard = ({
                       </select>
                     </div>
 
+                    <WishListPopover
+                      item={item}
+                      userLists={userLists}
+                      activeListId={activeListId}
+                      onUpdate={onUpdate}
+                    />
+
                     <button
                       type="button"
                       className="pill-badge aura-action"
@@ -389,6 +435,8 @@ const WishCard = ({
           }}
           initialData={item}
           allWishes={allWishes}
+          userLists={userLists}
+          activeListId={activeListId}
         />
       )}
 

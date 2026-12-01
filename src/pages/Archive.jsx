@@ -4,24 +4,25 @@ import useWishes from '../hooks/useWishes';
 import { useAuth } from '../contexts/AuthContext';
 import WishlistGrid from '../components/WishlistGrid';
 import SkeletonGrid from '../components/SkeletonGrid';
+import { ALL_LISTS_ID, wishMatchesList } from '../utils/lists';
 import { Archive, PackageCheck, Search, Sparkles, Gift, ArrowLeft, RotateCcw } from 'lucide-react';
 
 export default function ArchivePage() {
   const { currentUser } = useAuth();
-  const { activeCategory, setActiveCategory } = useOutletContext();
+  const { activeListId = ALL_LISTS_ID, setActiveListId, userLists = [] } = useOutletContext();
   const [search, setSearch] = useState('');
-  const [restoredToast, setRestoredToast] = useState(false);
+  const [toastMessage, setToastMessage] = useState('');
   const { items, loading, error, retry } = useWishes([currentUser?.uid]);
 
   useEffect(() => {
-    setActiveCategory('All');
-  }, [currentUser?.uid, setActiveCategory]);
+    if (!toastMessage) return;
+    const timer = setTimeout(() => setToastMessage(''), 3500);
+    return () => clearTimeout(timer);
+  }, [toastMessage]);
 
   useEffect(() => {
-    const handleSaved = () => {
-      setRestoredToast(true);
-      const timer = setTimeout(() => setRestoredToast(false), 4000);
-      return () => clearTimeout(timer);
+    const handleSaved = (event) => {
+      setToastMessage(event?.detail?.message || 'Wish status updated in your universe.');
     };
     window.addEventListener('aura-wish-saved', handleSaved);
     return () => window.removeEventListener('aura-wish-saved', handleSaved);
@@ -38,8 +39,8 @@ export default function ArchivePage() {
   });
 
   const filteredItems = sortedArchived.filter(item => {
-    const matchesCategory = activeCategory === 'All' || item.theme === activeCategory || item.tags?.includes(activeCategory);
-    return matchesCategory && `${item.name || ''} ${item.notes || ''}`.toLowerCase().includes(search.toLowerCase().trim());
+    const matchesList = wishMatchesList(item, activeListId, userLists);
+    return matchesList && `${item.name || ''} ${item.notes || ''}`.toLowerCase().includes(search.toLowerCase().trim());
   });
 
   return (
@@ -138,8 +139,8 @@ export default function ArchivePage() {
         <div className="glass-panel aura-empty-state">
           <Sparkles size={32} aria-hidden="true" />
           <h3>Still looking for that memory.</h3>
-          <p>No archived gifts match this search. Try a different word or occasion.</p>
-          <button className="btn-glossy" onClick={() => { setSearch(''); setActiveCategory('All'); }}>
+          <p>No archived gifts match this search or list filter.</p>
+          <button className="btn-glossy" onClick={() => { setSearch(''); setActiveListId(ALL_LISTS_ID); }}>
             Show all archived gifts
           </button>
         </div>
@@ -149,12 +150,14 @@ export default function ArchivePage() {
           isOwner={true}
           isGuest={false}
           isArchiveView={true}
+          userLists={userLists}
+          activeListId={activeListId}
         />
       )}
 
-      {restoredToast && (
+      {toastMessage && (
         <div role="status" className="aura-success-toast">
-          <RotateCcw size={18} aria-hidden="true" /> Wish status updated in your universe.
+          <RotateCcw size={18} aria-hidden="true" /> {toastMessage}
         </div>
       )}
     </div>

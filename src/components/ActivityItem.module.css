@@ -85,7 +85,7 @@
 
 .itemName {
   font-weight: 600;
-  color: var(--orb-1);
+  color: var(--color-accent-primary);
 }
 
 .metaRow {

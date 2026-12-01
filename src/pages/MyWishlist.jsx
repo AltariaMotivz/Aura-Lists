@@ -5,61 +5,72 @@ import { useOutletContext, Link } from 'react-router-dom';
 import WishlistGrid from '../components/WishlistGrid';
 import AddWishModal from '../components/AddWishModal';
 import PrioritizeOrbitModal from '../components/PrioritizeOrbitModal';
+import { ALL_LISTS_ID, wishMatchesList } from '../utils/lists';
 import { Plus, Search, Sparkles, Check, Archive, Gift } from 'lucide-react';
 
 const MyWishlist = () => {
   const { currentUser } = useAuth();
-  const { activeCategory, setActiveCategory } = useOutletContext();
+  const { activeListId = ALL_LISTS_ID, setActiveListId, userLists = [] } = useOutletContext();
   const [search, setSearch] = useState('');
-  const [saved, setSaved] = useState(false);
+  const [toastMessage, setToastMessage] = useState('');
   const { items, loading, error, retry } = useWishes([currentUser?.uid]);
   const [showAddModal, setShowAddModal] = useState(false);
   const [showPrioritizeModal, setShowPrioritizeModal] = useState(false);
 
   useEffect(() => {
-    if (!saved) return;
-    const timer = setTimeout(() => setSaved(false), 4000);
+    if (!toastMessage) return;
+    const timer = setTimeout(() => setToastMessage(''), 3500);
     return () => clearTimeout(timer);
-  }, [saved]);
+  }, [toastMessage]);
 
   useEffect(() => {
-    const handleSaved = () => setSaved(true);
+    const handleSaved = (event) => {
+      setToastMessage(event?.detail?.message || 'Wish updated in your universe.');
+    };
     window.addEventListener('aura-wish-saved', handleSaved);
     return () => window.removeEventListener('aura-wish-saved', handleSaved);
   }, []);
 
-  useEffect(() => { setActiveCategory('All'); }, [currentUser?.uid, setActiveCategory]);
+  const activeList = activeListId !== ALL_LISTS_ID
+    ? userLists.find(list => list.id === activeListId) || null
+    : null;
 
   const activeItems = items.filter(item => !item.isArchived && item.status !== 'received');
   const archivedCount = items.filter(item => Boolean(item.isArchived || item.status === 'received')).length;
 
   const filteredItems = activeItems.filter(item => {
-    const matchesCategory = activeCategory === 'All' || item.theme === activeCategory || item.tags?.includes(activeCategory);
-    return matchesCategory && `${item.name || ''} ${item.notes || ''}`.toLowerCase().includes(search.toLowerCase().trim());
+    const matchesList = wishMatchesList(item, activeListId, userLists);
+    return matchesList && `${item.name || ''} ${item.notes || ''}`.toLowerCase().includes(search.toLowerCase().trim());
   });
+
+  const headingTitle = activeList
+    ? `${activeList.icon ? `${activeList.icon} ` : ''}${activeList.name}`
+    : 'What lights you up?';
+
+  const headingDescription = activeList
+    ? `Wishes curated on your ${activeList.name} list.`
+    : 'Big dreams, little obsessions, and everything in between.';
 
   return (
     <div className="aura-enter" style={{ display: 'flex', flexDirection: 'column', width: '100%' }}>
       <div className="aura-wish-heading">
         <div>
-          <span className="aura-eyebrow"><Sparkles size={14} aria-hidden="true" /> Your universe</span>
-          <h2>What lights you up?</h2>
-          <p>Big dreams, little obsessions, and everything in between.</p>
+          <span className="aura-eyebrow">
+            <Sparkles size={14} aria-hidden="true" />
+            {activeList ? 'Your list' : 'Your universe'}
+          </span>
+          <h2>{headingTitle}</h2>
+          <p>{headingDescription}</p>
         </div>
         <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', flexWrap: 'wrap' }}>
-          <Link
-            to="/archive"
-            className="btn-glossy"
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', textDecoration: 'none' }}
-          >
-            <Archive size={16} aria-hidden="true" /> Gift Archive {archivedCount > 0 ? `(${archivedCount})` : ''}
-          </Link>
           {activeItems.length > 0 && (
             <button className="btn-glossy" style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }} onClick={() => setShowPrioritizeModal(true)}>
               <Sparkles size={16} aria-hidden="true" /> Prioritize list
             </button>
           )}
-          <button className="btn-primary" onClick={() => setShowAddModal(true)}><Plus size={18} aria-hidden="true" /> Add a wish</button>
+          <button className="btn-primary" onClick={() => setShowAddModal(true)}>
+            <Plus size={18} aria-hidden="true" /> Add a wish
+          </button>
         </div>
       </div>
 
@@ -80,7 +91,13 @@ const MyWishlist = () => {
       <div className="aura-list-controls">
         <label className="aura-wish-search">
           <Search size={17} aria-hidden="true" />
-          <input type="search" aria-label="Search your wishes" placeholder="Find your next obsession…" value={search} onChange={event => setSearch(event.target.value)} />
+          <input
+            type="search"
+            aria-label="Search your wishes"
+            placeholder={activeList ? `Search ${activeList.name}…` : 'Find your next obsession…'}
+            value={search}
+            onChange={event => setSearch(event.target.value)}
+          />
         </label>
         <div className="aura-wish-count">
           <span>{filteredItems.length}</span> {filteredItems.length === 1 ? 'possibility' : 'possibilities'}
@@ -93,18 +110,50 @@ const MyWishlist = () => {
         filteredItems.length === 0 && activeItems.length > 0 ? (
           <div className="glass-panel aura-empty-state">
             <Sparkles size={32} aria-hidden="true" />
-            <h3>Still out there somewhere.</h3>
-            <p>No wishes match this search. Try a different word or occasion.</p>
-            <button className="btn-glossy" onClick={() => { setSearch(''); setActiveCategory('All'); }}>Show all my wishes</button>
+            <h3>{activeList && !search ? `No wishes on ${activeList.name} yet.` : 'Still out there somewhere.'}</h3>
+            <p>
+              {activeList && !search
+                ? 'Add a new wish here, or move/copy an existing wish onto this list.'
+                : 'No wishes match this search or list filter.'}
+            </p>
+            <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'center', flexWrap: 'wrap' }}>
+              {activeList && !search && (
+                <button className="btn-primary" onClick={() => setShowAddModal(true)}>
+                  <Plus size={16} aria-hidden="true" /> Add to {activeList.name}
+                </button>
+              )}
+              <button className="btn-glossy" onClick={() => { setSearch(''); setActiveListId(ALL_LISTS_ID); }}>
+                Show all wishes
+              </button>
+            </div>
           </div>
         ) : (
-          <WishlistGrid items={filteredItems} isOwner={true} isGuest={false} onAddWish={activeItems.length === 0 ? () => setShowAddModal(true) : undefined} />
+          <WishlistGrid
+            items={filteredItems}
+            isOwner={true}
+            isGuest={false}
+            userLists={userLists}
+            activeListId={activeListId}
+            onAddWish={activeItems.length === 0 ? () => setShowAddModal(true) : undefined}
+          />
         )
       )}
 
-      {showAddModal && <AddWishModal onClose={() => setShowAddModal(false)} onAdded={() => setSaved(true)} allWishes={activeItems} />}
+      {showAddModal && (
+        <AddWishModal
+          onClose={() => setShowAddModal(false)}
+          onAdded={() => setToastMessage('Wish added to your universe.')}
+          allWishes={activeItems}
+          userLists={userLists}
+          activeListId={activeListId}
+        />
+      )}
       {showPrioritizeModal && <PrioritizeOrbitModal wishes={activeItems} onClose={() => setShowPrioritizeModal(false)} />}
-      {saved && <div role="status" className="aura-success-toast"><Check size={18} aria-hidden="true" /> Wish updated in your universe.</div>}
+      {toastMessage && (
+        <div role="status" className="aura-success-toast">
+          <Check size={18} aria-hidden="true" /> {toastMessage}
+        </div>
+      )}
     </div>
   );
 };

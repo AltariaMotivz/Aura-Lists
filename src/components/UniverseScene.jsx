@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowUpRight, Gift, Users, Sparkles, Search, UserPlus } from 'lucide-react';
+import { ArrowUpRight, ChevronRight, Gift, Users, Sparkles, Search, UserPlus } from 'lucide-react';
 import ActivityItem from './ActivityItem';
 
 import { displayName } from '../utils/profile';
@@ -13,7 +13,7 @@ export function EmptyScene({ title, description, children }) {
 export function FriendDirectory({ friends, search, onSearch, onSelect }) {
   const filtered = friends.filter(friend => `${friend.displayName || ''} ${friend.username || ''}`.toLowerCase().includes(search.toLowerCase().trim()));
   return <><label className="aura-wish-search universe-directory-search"><Search size={17} aria-hidden="true" /><input type="search" aria-label="Search your friends" placeholder="Find someone in your orbit…" value={search} onChange={event => onSearch(event.target.value)} /></label><div className="universe-friends-grid">{filtered.map(friend => {
-    const content = <><span className="universe-avatar">{friend.photoURL ? <img src={friend.photoURL} alt="" /> : displayName(friend.displayName).charAt(0)}</span><div><h3>{displayName(friend.displayName)}</h3><p>{friend.username ? `@${friend.username}` : 'Explore their wishes'}</p></div><ArrowUpRight size={20} aria-hidden="true" /></>;
+    const content = <><span className="universe-avatar">{friend.photoURL ? <img src={friend.photoURL} alt="" /> : displayName(friend.displayName).charAt(0)}</span><div><h3>{displayName(friend.displayName)}</h3><p>{friend.username ? `@${friend.username}` : 'Explore their wishes'}</p></div><ChevronRight size={20} aria-hidden="true" /></>;
     return onSelect ? <button className="universe-friend-card" key={friend.id} onClick={() => onSelect(friend)}>{content}</button> : <Link className="universe-friend-card" key={friend.id} to={`/friend/${friend.id}`}>{content}</Link>;
   })}</div>{filtered.length === 0 && <EmptyScene title="No one here yet." description={friends.length ? 'Try a different name or username.' : 'Add someone you love, then discover what makes them light up.'} />}</>;
 }

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useOutletContext } from 'react-router-dom';
-import { Users, Sparkles, UserPlus, Check, ArrowUpRight, Search, UserX } from 'lucide-react';
+import { Users, Sparkles, UserPlus, Check, ChevronRight, Search, UserX } from 'lucide-react';
 import { PageHeading, EmptyScene, FriendDirectory } from '../components/UniverseScene';
 import FindFriendDialog from '../components/FindFriendDialog';
 import SkeletonGrid from '../components/SkeletonGrid';
@@ -165,7 +165,7 @@ export default function Friends() {
                         <p>{follower.username ? `@${follower.username}` : 'Follower'}</p>
                       </div>
                       <span className="universe-follower-arrow" aria-hidden="true">
-                        <ArrowUpRight size={18} />
+                        <ChevronRight size={20} />
                       </span>
                     </Link>
 

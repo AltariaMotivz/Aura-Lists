@@ -1,0 +1,214 @@
+.triggerButton {
+  padding: 7px 12px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(var(--aura-secondary-rgb), 0.12);
+  border-color: rgba(var(--aura-secondary-rgb), 0.32);
+  color: var(--color-text-primary);
+  transition: background 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.triggerButton:hover,
+.triggerOpen {
+  background: rgba(var(--aura-accent-rgb), 0.15);
+  border-color: var(--color-accent-primary);
+  box-shadow: 0 0 14px rgba(var(--aura-accent-rgb), 0.18);
+}
+
+.popover {
+  position: fixed;
+  z-index: 220;
+  padding: 10px;
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--surface-strong) 92%, transparent);
+  backdrop-filter: blur(28px) saturate(160%);
+  -webkit-backdrop-filter: blur(28px) saturate(160%);
+  border: 1px solid var(--color-glass-border);
+  box-shadow:
+    0 22px 50px rgba(0, 0, 0, 0.55),
+    0 0 28px rgba(var(--aura-secondary-rgb), 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  animation: popoverIn 170ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+:global([data-theme='light']) .popover {
+  background: color-mix(in srgb, var(--surface-strong) 95%, transparent);
+  box-shadow:
+    0 18px 42px rgba(49, 32, 88, 0.16),
+    0 0 24px rgba(var(--aura-secondary-rgb), 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
+@keyframes popoverIn {
+  from {
+    opacity: 0;
+    transform: translateY(-5px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.modeTabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(var(--aura-secondary-rgb), 0.1);
+  border: 1px solid var(--color-border);
+}
+
+.modeTab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-family: var(--font-body);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 150ms ease, color 150ms ease;
+}
+
+.modeTabActive {
+  background: var(--surface-strong);
+  color: var(--color-accent-primary);
+  box-shadow: var(--shadow-sm);
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.caption {
+  margin: 0 4px;
+  font-size: 0.76rem;
+  color: var(--color-text-secondary);
+  line-height: 1.4;
+}
+
+.listOptions {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 210px;
+  overflow-y: auto;
+}
+
+.listRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--color-text-primary);
+  font-family: var(--font-body);
+  font-size: 0.84rem;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background 150ms ease, border-color 150ms ease;
+}
+
+.listRow:hover:not(:disabled) {
+  background: rgba(var(--aura-secondary-rgb), 0.14);
+  border-color: rgba(var(--aura-accent-rgb), 0.25);
+}
+
+.listRowSelected {
+  background: rgba(var(--aura-accent-rgb), 0.12);
+  border-color: rgba(var(--aura-accent-rgb), 0.35);
+}
+
+.listRowCurrent {
+  opacity: 0.68;
+  cursor: default;
+}
+
+.listRowLeft {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.listRowName {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.checkbox {
+  width: 16px;
+  height: 16px;
+  border-radius: 5px;
+  border: 1px solid var(--color-border);
+  background: var(--field-bg);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  color: #171323;
+}
+
+.checkboxChecked {
+  background: var(--color-accent-primary);
+  border-color: var(--color-accent-primary);
+}
+
+:global([data-theme='light']) .checkboxChecked {
+  color: #ffffff;
+}
+
+.statusPill {
+  font-size: 0.68rem;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 999px;
+  color: var(--color-text-secondary);
+  background: rgba(var(--aura-secondary-rgb), 0.12);
+  flex-shrink: 0;
+}
+
+.emptyNote {
+  margin: 4px;
+  font-size: 0.8rem;
+  color: var(--color-text-secondary);
+  text-align: center;
+  padding: 8px 4px;
+}
+
+.confirmBtn {
+  width: 100%;
+  padding: 9px 14px;
+  font-size: 0.84rem;
+  margin-top: 2px;
+}
+
+.error {
+  margin: 0 4px;
+  font-size: 0.78rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .popover {
+    animation: none;
+  }
+}

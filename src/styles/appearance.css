@@ -14,7 +14,7 @@
   --orb-1: rgba(var(--aura-accent-rgb),.28);
   --orb-2: rgba(var(--aura-alt-rgb),.25);
   --orb-3: rgba(var(--aura-secondary-rgb),.32);
-  --color-text-secondary: #b9b4cc;
+  --color-text-secondary: #cac5de;
   --color-danger: #ff9aa9;
   --color-success: #99e9dc;
 }
@@ -37,7 +37,7 @@
   --color-bg-primary: #f5f6fc;
   --color-bg-secondary: rgba(255,255,255,.82);
   --color-text-primary: #201b36;
-  --color-text-secondary: #5d566f;
+  --color-text-secondary: #47405d;
   --color-accent-primary: #006b78;
   --color-accent-hover: #834494;
   --color-glass-bg: rgba(255,255,255,.72);
@@ -101,10 +101,10 @@
   .universe-sidebar:has(.universe-sidebar-filters) { display: flex !important; }
   .universe-sidebar > div:first-child, .universe-sidebar > div:empty { display: none !important; }
   .aura-success-toast { bottom: calc(90px + env(safe-area-inset-bottom,0px)); }
-  .aura-header-tools { gap: 3px !important; }
+  .aura-header-tools { gap: 6px !important; }
   .aura-header-tools .aura-icon { width: 36px; height: 36px; }
-  .aura-header-tools > button:last-child { padding: 8px !important; }
-  .signout-label { display: none; }
+
+
   .aura-global-header { gap: 8px !important; }
   .aura-global-brand { font-size: 1rem !important; }
   /* Bound the costly blurred background to the viewport, not four viewport areas. */
@@ -139,7 +139,7 @@
 
 .universe-follower-identity:hover .universe-follower-arrow {
   color: var(--color-accent-primary);
-  transform: translate(2px, -2px);
+  transform: translateX(3px);
 }
 
 .universe-follower-identity:hover .universe-avatar {
@@ -165,7 +165,7 @@
 
 .universe-follower-meta p {
   margin: 2px 0 0;
-  font-size: 0.8rem;
+  font-size: 0.8rem; font-weight: 500;
   color: var(--color-text-secondary);
   white-space: nowrap;
   overflow: hidden;

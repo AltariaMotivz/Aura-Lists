@@ -1,0 +1,55 @@
+.fieldLabel {
+  display: block;
+  font-size: 0.9rem;
+  color: var(--color-text-secondary);
+  margin-bottom: 8px;
+}
+
+.fieldHint {
+  font-size: 0.78rem;
+  opacity: 0.85;
+}
+
+.listPicker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.listPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 13px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--color-border);
+  background: var(--field-bg);
+  color: var(--color-text-secondary);
+  font-family: var(--font-body);
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 160ms ease, border-color 160ms ease, color 160ms ease, box-shadow 160ms ease, transform 150ms ease;
+}
+
+.listPill:hover {
+  color: var(--color-text-primary);
+  border-color: rgba(var(--aura-accent-rgb), 0.45);
+  background: rgba(var(--aura-accent-rgb), 0.08);
+}
+
+.listPillSelected {
+  color: var(--color-accent-primary);
+  border-color: var(--color-accent-primary);
+  background: rgba(var(--aura-accent-rgb), 0.14);
+  box-shadow: 0 0 14px rgba(var(--aura-accent-rgb), 0.16);
+}
+
+:global([data-theme='light']) .listPillSelected {
+  background: rgba(var(--aura-accent-rgb), 0.1);
+  box-shadow: 0 2px 10px rgba(49, 32, 88, 0.08);
+}
+
+.checkIcon {
+  flex-shrink: 0;
+}

@@ -1,0 +1,108 @@
+.dialog {
+  max-width: 440px;
+}
+
+.header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 1.25rem;
+}
+
+.titleGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.titleGroup h2 {
+  margin: 0;
+  font-size: 1.4rem;
+  font-family: var(--font-heading);
+  color: var(--color-text-primary);
+  letter-spacing: -0.03em;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.field label {
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--color-text-secondary);
+}
+
+.iconLabelRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.clearIconBtn {
+  border: 0;
+  background: transparent;
+  color: var(--color-accent-primary);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 8px;
+}
+
+.clearIconBtn:hover {
+  background: rgba(var(--aura-accent-rgb), 0.12);
+}
+
+.iconPresets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.iconPresetBtn {
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  border: 1px solid var(--color-border);
+  background: var(--color-glass-bg);
+  font-size: 1.1rem;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: transform 150ms ease, border-color 150ms ease, background 150ms ease, box-shadow 150ms ease;
+}
+
+.iconPresetBtn:hover {
+  transform: translateY(-1px);
+  border-color: var(--color-accent-primary);
+  background: rgba(var(--aura-accent-rgb), 0.1);
+}
+
+.iconPresetActive {
+  border-color: var(--color-accent-primary);
+  background: rgba(var(--aura-accent-rgb), 0.16);
+  box-shadow: 0 0 12px var(--color-accent-glow);
+}
+
+.customIconInput {
+  padding: 10px 14px;
+  font-size: 0.92rem;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  margin-top: 0.35rem;
+}

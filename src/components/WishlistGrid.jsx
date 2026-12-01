@@ -1,8 +1,20 @@
 import React from 'react';
 import WishCard from './WishCard';
 import { isValidPriority } from '../utils/priority';
+import { ALL_LISTS_ID } from '../utils/lists';
 
-const WishlistGrid = ({ items, isOwner, isGuest, onUpdate, onExternalClick, cardClassName, onAddWish, isArchiveView = false }) => {
+const WishlistGrid = ({
+  items,
+  isOwner,
+  isGuest,
+  onUpdate,
+  onExternalClick,
+  cardClassName,
+  onAddWish,
+  isArchiveView = false,
+  userLists = [],
+  activeListId = ALL_LISTS_ID
+}) => {
   if (!items || items.length === 0) {
     return (
       <div style={{ textAlign: 'center', padding: '3rem 1rem', color: 'var(--color-text-secondary)' }}>
@@ -46,14 +58,16 @@ const WishlistGrid = ({ items, isOwner, isGuest, onUpdate, onExternalClick, card
                 <span style={{ height: '1px', flex: 1, background: 'linear-gradient(90deg, var(--color-glass-border), transparent)' }} />
               </div>
             )}
-            <WishCard 
-              item={item} 
-              isOwner={isOwner} 
-              isGuest={isGuest} 
+            <WishCard
+              item={item}
+              isOwner={isOwner}
+              isGuest={isGuest}
               onUpdate={onUpdate}
               onExternalClick={onExternalClick}
               className={cardClassName}
               allWishes={items}
+              userLists={userLists}
+              activeListId={activeListId}
             />
           </React.Fragment>
         );

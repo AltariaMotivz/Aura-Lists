@@ -4,6 +4,8 @@ import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { ThemeProvider } from './contexts/ThemeContext';
 import { db } from './firebase';
 import { doc, getDoc, setDoc, collection, onSnapshot } from 'firebase/firestore';
+import useUserLists from './hooks/useUserLists';
+import { ALL_LISTS_ID } from './utils/lists';
 import AuthGateway from './components/AuthGateway';
 import GlobalNav from './components/GlobalNav';
 import MobileNavigation from './components/MobileNavigation';
@@ -25,20 +27,31 @@ const PrivateRoute = ({ children }) => {
 };
 
 const AppLayout = () => {
-  const { currentUser } = useAuth();
-  const [activeCategory, setActiveCategory] = useState('All');
+  const { currentUser, userProfile } = useAuth();
+  const [activeListId, setActiveListId] = useState(ALL_LISTS_ID);
   const [friends, setFriends] = useState([]);
   const [loadingFriends, setLoadingFriends] = useState(true);
   const [friendsError, setFriendsError] = useState('');
 
+  const { lists: userLists, loading: loadingLists } = useUserLists(currentUser?.uid, {
+    autoSeed: true,
+    listsSeeded: Boolean(userProfile?.listsSeeded)
+  });
+
+  // Derive safe activeListId so deleting a list on another device never strands the user
+  const resolvedActiveListId =
+    activeListId === ALL_LISTS_ID || loadingLists || userLists.some(l => l.id === activeListId)
+      ? activeListId
+      : ALL_LISTS_ID;
+
   // Global fetch for Friends List
   useEffect(() => {
     if (!currentUser) return;
-    
+
     let isMounted = true;
     let latestRequest = 0;
     const friendsRef = collection(db, 'users', currentUser.uid, 'friends');
-    
+
     const unsubscribe = onSnapshot(friendsRef, async (snapshot) => {
       if (!isMounted) return;
       const request = ++latestRequest;
@@ -97,19 +110,21 @@ const AppLayout = () => {
           <feBlend mode="overlay" in="composite" in2="SourceGraphic" />
         </filter>
       </svg>
-      
+
       <GlobalNav />
       <MobileNavigation />
       <div className={styles.astralLayout}>
-        <AstralSidebar 
-          activeCategory={activeCategory} 
-          setActiveCategory={setActiveCategory}
+        <AstralSidebar
+          activeListId={resolvedActiveListId}
+          setActiveListId={setActiveListId}
+          userLists={userLists}
+          loadingLists={loadingLists}
           friends={friends}
           loadingFriends={loadingFriends}
         />
         <main className={styles.mainArea}>
           {friendsError && <p role="alert" className="aura-error">{friendsError} <button className="btn-glossy" onClick={()=>window.location.reload()}>Refresh</button></p>}
-          <Outlet context={{ activeCategory, setActiveCategory, friends, loadingFriends }} />
+          <Outlet context={{ activeListId: resolvedActiveListId, setActiveListId, userLists, loadingLists, friends, loadingFriends }} />
         </main>
       </div>
     </div>
@@ -124,7 +139,7 @@ const AppContent = () => {
       <Suspense fallback={<div className="page-loading" role="status">Opening your universe…</div>}>
       <Routes>
         <Route path="/login" element={!currentUser ? <AuthGateway /> : <Navigate to="/" />} />
-        
+
         <Route element={<PrivateRoute><AppLayout /></PrivateRoute>}>
           <Route path="/" element={<Dashboard />} />
           <Route path="/friends" element={<Friends />} />
@@ -134,7 +149,7 @@ const AppContent = () => {
           <Route path="/received-gifts" element={<Navigate to="/archive" replace />} />
           <Route path="/friend/:friendId" element={<FriendWishlist />} />
         </Route>
-        
+
         <Route path="*" element={<Navigate to="/" />} />
       </Routes>
       </Suspense>
