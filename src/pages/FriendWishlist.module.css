@@ -125,3 +125,109 @@
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(-6px); }
 }
+
+
+/* --- Friend Profile Horizontal List Filter Pills --- */
+.listFilterSection {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin-bottom: 1.25rem;
+}
+
+.listFilterHeading {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: var(--color-text-secondary);
+}
+
+.listFilterPills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.listFilterPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 14px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--color-border);
+  background: var(--color-glass-bg);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: var(--color-text-secondary);
+  font-family: var(--font-body);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 180ms ease, border-color 180ms ease, color 180ms ease, box-shadow 180ms ease, transform 150ms ease;
+}
+
+.listFilterPill:hover {
+  color: var(--color-text-primary);
+  border-color: rgba(var(--aura-accent-rgb), 0.42);
+  background: rgba(var(--aura-accent-rgb), 0.08);
+  transform: translateY(-1px);
+}
+
+.listFilterPillActive {
+  color: var(--color-accent-primary);
+  border-color: var(--color-accent-primary);
+  background: rgba(var(--aura-accent-rgb), 0.14);
+  box-shadow: 0 0 16px rgba(var(--aura-accent-rgb), 0.16);
+}
+
+:global([data-theme='light']) .listFilterPill {
+  box-shadow: var(--shadow-sm);
+}
+
+:global([data-theme='light']) .listFilterPillActive {
+  background: rgba(var(--aura-accent-rgb), 0.11);
+  border-color: var(--color-accent-primary);
+  box-shadow: 0 4px 14px rgba(49, 32, 88, 0.1);
+}
+
+.listFilterCount {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--color-text-secondary);
+  background: rgba(var(--aura-secondary-rgb), 0.14);
+}
+
+.listFilterPillActive .listFilterCount {
+  color: var(--color-accent-primary);
+  background: rgba(var(--aura-accent-rgb), 0.18);
+}
+
+@media (max-width: 600px) {
+  .listFilterPills {
+    gap: 7px;
+  }
+  .listFilterPill {
+    padding: 6px 12px;
+    font-size: 0.78rem;
+    min-height: 36px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .listFilterPill:hover {
+    transform: none;
+  }
+}

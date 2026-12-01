@@ -10,10 +10,11 @@ import CheckoutDrawer from '../components/CheckoutDrawer';
 import SkeletonGrid from '../components/SkeletonGrid';
 import Dialog from '../components/Dialog';
 import { PageHeading, EmptyScene } from '../components/UniverseScene';
-import { UserMinus, UserPlus, Search, ArrowLeft, Gift } from 'lucide-react';
+import { UserMinus, UserPlus, Search, ArrowLeft, Gift, Layers } from 'lucide-react';
 import { displayName } from '../utils/profile';
 import { useAuth } from '../contexts/AuthContext';
 import { followUser, unfollowUser } from '../utils/social';
+import styles from './FriendWishlist.module.css';
 
 export default function FriendWishlist() {
   const { friendId } = useParams();
@@ -91,8 +92,13 @@ export default function FriendWishlist() {
   }
 
   const activeItems = items.filter(item => !item.isArchived && item.status !== 'received');
+  const resolvedSelectedListId =
+    selectedListId === ALL_LISTS_ID || friendLists.some(list => list.id === selectedListId)
+      ? selectedListId
+      : ALL_LISTS_ID;
+
   const filtered = activeItems.filter(item =>
-    wishMatchesList(item, selectedListId, friendLists) &&
+    wishMatchesList(item, resolvedSelectedListId, friendLists) &&
     (status === 'All' || (status === 'Claimed' ? item.purchased : !item.purchased)) &&
     `${item.name || ''} ${item.notes || ''}`.toLowerCase().includes(search.trim().toLowerCase())
   );
@@ -127,26 +133,40 @@ export default function FriendWishlist() {
         <Gift size={28} />
       </div>
 
-      {/* Friend's Lists Filter */}
+      {/* Friend's Lists Horizontal Filter Pills */}
       {friendLists.length > 0 && (
-        <div className="aura-filter-tabs" style={{ marginBottom: '1rem' }} role="group" aria-label="Filter by list">
-          <button
-            type="button"
-            aria-pressed={selectedListId === ALL_LISTS_ID}
-            onClick={() => setSelectedListId(ALL_LISTS_ID)}
-          >
-            All Wishes
-          </button>
-          {friendLists.map((list) => (
+        <div className={styles.listFilterSection}>
+          <span className={styles.listFilterHeading}>
+            <Layers size={13} aria-hidden="true" /> Lists
+          </span>
+          <div className={styles.listFilterPills} role="group" aria-label="Filter friend's wishes by list">
             <button
-              key={list.id}
               type="button"
-              aria-pressed={selectedListId === list.id}
-              onClick={() => setSelectedListId(list.id)}
+              aria-pressed={resolvedSelectedListId === ALL_LISTS_ID}
+              className={`${styles.listFilterPill} ${resolvedSelectedListId === ALL_LISTS_ID ? styles.listFilterPillActive : ''}`}
+              onClick={() => setSelectedListId(ALL_LISTS_ID)}
             >
-              {list.icon ? `${list.icon} ` : ''}{list.name}
+              <span>All Wishes</span>
+              <span className={styles.listFilterCount}>{activeItems.length}</span>
             </button>
-          ))}
+            {friendLists.map((list) => {
+              const count = activeItems.filter(item => wishMatchesList(item, list.id, friendLists)).length;
+              const isActive = resolvedSelectedListId === list.id;
+              return (
+                <button
+                  key={list.id}
+                  type="button"
+                  aria-pressed={isActive}
+                  className={`${styles.listFilterPill} ${isActive ? styles.listFilterPillActive : ''}`}
+                  onClick={() => setSelectedListId(list.id)}
+                >
+                  {list.icon && <span aria-hidden="true">{list.icon}</span>}
+                  <span>{list.name}</span>
+                  <span className={styles.listFilterCount}>{count}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
       )}
 
@@ -179,7 +199,7 @@ export default function FriendWishlist() {
           isOwner={friendId === currentUser.uid}
           isGuest={friendId !== currentUser.uid}
           userLists={friendLists}
-          activeListId={selectedListId}
+          activeListId={resolvedSelectedListId}
           onExternalClick={setPendingCheckoutItem}
         />
       ) : (

@@ -73,6 +73,39 @@ export function resolveWishLists(wish, lists = []) {
 }
 
 /**
+ * Formats the eyebrow list badge label for a wish on the Dashboard activity feed
+ * (e.g. "Holiday" or "Holiday · Birthday").
+ * Legacy fallback: wishes without an array `listIds` resolve to the owner's
+ * "Holiday" list name (defaulting to "Holiday").
+ */
+export function formatActivityListBadge(wish, ownerLists = []) {
+  const catalog = ownerLists.length > 0 ? ownerLists : STARTER_LISTS;
+  if (!Array.isArray(wish?.listIds)) {
+    const holidayId = findHolidayListId(catalog);
+    const holidayList = holidayId ? catalog.find(list => list.id === holidayId) : null;
+    return holidayList?.name || 'Holiday';
+  }
+
+  const resolved = resolveWishLists(wish, catalog);
+  if (resolved.length > 0) {
+    return resolved.map(list => list.name).join(' · ');
+  }
+
+  // Fallback if wish has listIds that aren't in STARTER_LISTS while ownerLists is still loading
+  const starterById = new Map(STARTER_LISTS.map(list => [list.id, list.name]));
+  const starterNames = wish.listIds.map(id => starterById.get(id)).filter(Boolean);
+  if (starterNames.length > 0) {
+    return starterNames.join(' · ');
+  }
+
+  if (wish.listIds.length > 0 && Array.isArray(wish.tags) && wish.tags.length > 0) {
+    return [...new Set(wish.tags.filter(Boolean))].join(' · ');
+  }
+
+  return '';
+}
+
+/**
  * Checks whether a wish should appear when viewing `activeListId`.
  */
 export function wishMatchesList(wish, activeListId, lists = []) {

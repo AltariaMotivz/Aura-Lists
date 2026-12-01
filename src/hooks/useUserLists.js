@@ -12,7 +12,7 @@ import { STARTER_LISTS, sortUserLists, seedStarterLists } from '../utils/lists';
  *   when the friend hasn't migrated/created lists yet so legacy wishes still resolve.
  */
 export default function useUserLists(userId, { autoSeed = false, listsSeeded = false } = {}) {
-  const [state, setState] = useState({ lists: [], loading: Boolean(userId), error: false });
+  const [state, setState] = useState({ userId: null, lists: [], loading: Boolean(userId), error: false });
   const seededForUidRef = useRef(null);
 
   useEffect(() => {
@@ -28,11 +28,12 @@ export default function useUserLists(userId, { autoSeed = false, listsSeeded = f
             seedStarterLists(db, userId).catch((err) => {
               console.error('Failed to seed starter lists:', err);
               seededForUidRef.current = null;
-              setState({ lists: sortUserLists(STARTER_LISTS), loading: false, error: true });
+              setState({ userId, lists: sortUserLists(STARTER_LISTS), loading: false, error: true });
             });
             return;
           }
           setState({
+            userId,
             lists: autoSeed ? [] : sortUserLists(STARTER_LISTS),
             loading: false,
             error: false
@@ -44,11 +45,12 @@ export default function useUserLists(userId, { autoSeed = false, listsSeeded = f
           ...d.data(),
           id: d.id
         }));
-        setState({ lists: sortUserLists(docs), loading: false, error: false });
+        setState({ userId, lists: sortUserLists(docs), loading: false, error: false });
       },
       (err) => {
         console.error('Error fetching user lists:', err);
         setState({
+          userId,
           lists: sortUserLists(STARTER_LISTS),
           loading: false,
           error: true
@@ -63,5 +65,10 @@ export default function useUserLists(userId, { autoSeed = false, listsSeeded = f
     return { lists: [], loading: false, error: false };
   }
 
-  return state;
+  // While transitioning to a different userId, avoid flashing the previous user's lists
+  if (state.userId !== userId) {
+    return { lists: autoSeed ? [] : sortUserLists(STARTER_LISTS), loading: true, error: false };
+  }
+
+  return { lists: state.lists, loading: state.loading, error: state.error };
 }

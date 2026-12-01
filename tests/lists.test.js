@@ -6,6 +6,7 @@ import {
   sortUserLists,
   getEffectiveListIds,
   resolveWishLists,
+  formatActivityListBadge,
   wishMatchesList,
   getDefaultSelectedListIds,
   computeMoveListIds,
@@ -216,4 +217,26 @@ test('migration dry run writes nothing; apply seeds starter lists and assigns le
   // Unit check of planning helpers
   assert.equal(planWishListMigration({ listIds: [] }, 'holiday'), null);
   assert.equal(planUserStarterLists(STARTER_LISTS).toCreate.length, 0);
+});
+
+test('formatActivityListBadge displays single or multiple list names and falls back to Holiday for legacy wishes', () => {
+  // Legacy wish without listIds -> Holiday
+  assert.equal(formatActivityListBadge({ id: 'legacy-1', name: 'Candle', tags: ['Tech'] }, SAMPLE_LISTS), 'Holiday');
+  assert.equal(formatActivityListBadge({ id: 'legacy-2', name: 'Candle' }, []), 'Holiday');
+
+  // Single list
+  assert.equal(formatActivityListBadge({ id: 'w1', listIds: ['holiday'] }, SAMPLE_LISTS), 'Holiday');
+
+  // Multiple lists joined with ·
+  assert.equal(
+    formatActivityListBadge({ id: 'w2', listIds: ['holiday', 'birthday'] }, SAMPLE_LISTS),
+    'Holiday · Birthday'
+  );
+  assert.equal(
+    formatActivityListBadge({ id: 'w3', listIds: ['holiday', 'cozy'] }, SAMPLE_LISTS),
+    'Holiday · Cozy Home'
+  );
+
+  // Explicit empty listIds -> empty string (no false Holiday tag)
+  assert.equal(formatActivityListBadge({ id: 'w4', listIds: [] }, SAMPLE_LISTS), '');
 });

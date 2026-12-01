@@ -17,6 +17,18 @@
   box-shadow: 0 0 14px rgba(var(--aura-accent-rgb), 0.18);
 }
 
+:global([data-theme='light']) .triggerButton {
+  background: rgba(var(--aura-secondary-rgb), 0.1);
+  border-color: var(--color-border);
+}
+
+:global([data-theme='light']) .triggerButton:hover,
+:global([data-theme='light']) .triggerOpen {
+  background: rgba(var(--aura-accent-rgb), 0.12);
+  border-color: var(--color-accent-primary);
+  box-shadow: 0 4px 12px rgba(49, 32, 88, 0.1);
+}
+
 .popover {
   position: fixed;
   z-index: 220;
@@ -85,6 +97,7 @@
 .modeTabActive {
   background: var(--surface-strong);
   color: var(--color-accent-primary);
+  border: 1px solid rgba(var(--aura-accent-rgb), 0.25);
   box-shadow: var(--shadow-sm);
 }
 
@@ -136,6 +149,11 @@
 .listRowSelected {
   background: rgba(var(--aura-accent-rgb), 0.12);
   border-color: rgba(var(--aura-accent-rgb), 0.35);
+}
+
+:global([data-theme='light']) .listRowSelected {
+  background: rgba(var(--aura-accent-rgb), 0.1);
+  border-color: color-mix(in srgb, var(--color-accent-primary) 35%, transparent);
 }
 
 .listRowCurrent {
@@ -205,6 +223,13 @@
 .error {
   margin: 0 4px;
   font-size: 0.78rem;
+}
+
+@media (max-width: 600px) {
+  .listRow {
+    min-height: 40px;
+    padding: 9px 11px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
