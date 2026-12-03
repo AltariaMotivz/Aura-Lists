@@ -150,6 +150,13 @@
 .universe-person-result > div { min-width: 0; overflow-wrap: anywhere; }
 .universe-person-result p { color: var(--color-text-secondary); font-size: .75rem; }
 .universe-person-result button { display: flex; gap: 6px; align-items: center; font-size: .75rem; padding: 10px 12px; }
+.universe-invite-prompt { display: flex; flex-direction: column; gap: 14px; padding: 18px; border-radius: 16px; background: rgba(var(--aura-secondary-rgb),.08); border: 1px solid rgba(var(--aura-secondary-rgb),.22); }
+.universe-invite-prompt strong { display: block; font-size: .9rem; color: var(--color-text-primary); }
+.universe-invite-prompt p { margin-top: 6px; color: var(--color-text-secondary); font-size: .8rem; line-height: 1.6; }
+.universe-invite-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.universe-invite-actions .btn-primary,
+.universe-invite-actions .btn-glossy { display: inline-flex; align-items: center; gap: 7px; font-size: .8rem; padding: 10px 14px; text-decoration: none; }
+.universe-invite-notice { display: inline-flex; align-items: center; gap: 6px; margin-top: 0 !important; color: #99e9dc !important; font-size: .78rem !important; }
 .universe-profile { padding: 32px; border-color: rgba(var(--aura-secondary-rgb),.25); background: var(--surface-gradient); }
 .universe-profile-identity { display: flex; align-items: center; gap: 24px; margin: 28px 0; }
 .universe-profile-identity > div { min-width: 0; }

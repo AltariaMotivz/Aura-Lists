@@ -10,6 +10,7 @@
     "preview": "vite preview",
     "test": "node --test \"tests/*.test.js\"",
     "migrate:search": "node scripts/migrate-search-index.mjs",
+    "migrate:phone": "node scripts/migrate-phone-lookup.mjs",
     "migrate:lists": "node scripts/migrate-lists.mjs"
   },
   "dependencies": {

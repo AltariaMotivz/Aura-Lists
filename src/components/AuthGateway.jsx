@@ -7,6 +7,8 @@ import { auth, db } from '../firebase';
 import { RecaptchaVerifier, signInWithPhoneNumber } from 'firebase/auth';
 import { doc, setDoc, getDoc } from 'firebase/firestore';
 import { buildSearchableArray } from '../utils/search';
+import { normalizePhoneNumber } from '../utils/phone';
+import { syncPhoneLookup } from '../utils/phoneLookup';
 
 const AuthGateway = () => {
   const [showPreview, setShowPreview] = useState(false);
@@ -32,9 +34,8 @@ const AuthGateway = () => {
     setError('');
     setLoading(true);
     try {
-      const digits = phoneNumber.replace(/\D/g, '');
-      const formattedPhone = phoneNumber.trim().startsWith('+') ? `+${digits}` : `+1${digits}`;
-      if (!/^\+[1-9]\d{6,14}$/.test(formattedPhone)) {
+      const formattedPhone = normalizePhoneNumber(phoneNumber);
+      if (!formattedPhone) {
         throw new Error('Enter a valid phone number, including the country code outside the US.');
       }
       if (!verifier.current) {
@@ -78,12 +79,15 @@ const AuthGateway = () => {
       if (!userSnap.exists()) {
         const profile = { displayName: '', username: '' };
         await setDoc(userRef, {
-          phoneNumber: user.phoneNumber,
           createdAt: new Date().toISOString(),
+          discoverableByPhone: true,
           ...profile,
           // Always derived from the fields above so new accounts are searchable as soon as they have a name.
           searchableArray: buildSearchableArray(profile.displayName, profile.username)
         });
+        if (user.phoneNumber) {
+          syncPhoneLookup(user.uid, user.phoneNumber, true).catch(() => {});
+        }
       }
     } catch (err) {
       setError(err.message || 'Invalid verification code.');

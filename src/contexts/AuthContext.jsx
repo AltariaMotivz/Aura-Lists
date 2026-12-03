@@ -3,6 +3,7 @@ import { auth, db } from '../firebase';
 import { onAuthStateChanged } from 'firebase/auth';
 import { doc, getDoc, updateDoc } from 'firebase/firestore';
 import { buildSearchableArray, searchableArrayMatches } from '../utils/search';
+import { ensurePhonePrivacySync } from '../utils/phoneLookup';
 
 const AuthContext = createContext();
 
@@ -28,6 +29,20 @@ export const AuthProvider = ({ children }) => {
           if (!searchableArrayMatches(profile.searchableArray, searchableArray)) {
             updateDoc(docRef, { searchableArray })
               .then(() => setUserProfile(previous => (previous ? { ...previous, searchableArray } : previous)))
+              .catch(() => {});
+          }
+          // Ensure hashed phone lookup is synced and scrub any legacy plaintext phoneNumber from the public user doc.
+          if (user.phoneNumber) {
+            ensurePhonePrivacySync(user.uid, user.phoneNumber, profile)
+              .then((result) => {
+                if (!result) return;
+                setUserProfile((previous) => {
+                  if (!previous) return previous;
+                  const next = { ...previous, discoverableByPhone: result.discoverableByPhone };
+                  if (result.scrubbedPhoneNumber) delete next.phoneNumber;
+                  return next;
+                });
+              })
               .catch(() => {});
           }
         } else {

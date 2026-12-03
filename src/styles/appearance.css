@@ -340,4 +340,114 @@
   .aura-remove-follower { transition: none; }
   .aura-remove-follower:active { transform: none; }
   .universe-follower-arrow { transition: none; }
+  .aura-switch, .aura-switch-thumb { transition: none; }
+}
+
+/* --- Profile Privacy & Phone Discovery Switch --- */
+.profile-privacy {
+  margin-top: 24px;
+  padding: 28px;
+}
+
+.profile-privacy-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 18px;
+  color: var(--color-accent-primary);
+}
+
+.profile-privacy-header h3 {
+  color: var(--color-text-primary);
+  margin: 0;
+}
+
+.profile-privacy-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.profile-privacy-copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.profile-privacy-copy strong {
+  display: block;
+  font-size: 0.92rem;
+  color: var(--color-text-primary);
+}
+
+.profile-privacy-copy p {
+  margin-top: 6px;
+  font-size: 0.8rem;
+  line-height: 1.65;
+  color: var(--color-text-secondary);
+}
+
+.profile-privacy-hint {
+  margin-top: 12px;
+  font-size: 0.78rem;
+  color: var(--color-text-secondary);
+}
+
+.aura-switch {
+  position: relative;
+  width: 52px;
+  height: 30px;
+  padding: 3px;
+  border-radius: 9999px;
+  border: 1px solid var(--color-border);
+  background: rgba(var(--aura-secondary-rgb), 0.14);
+  cursor: pointer;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  transition: background 200ms ease, border-color 200ms ease, box-shadow 200ms ease;
+}
+
+.aura-switch[aria-checked='true'] {
+  background: linear-gradient(135deg, var(--color-accent-primary), var(--color-accent-secondary, var(--color-accent-primary)));
+  border-color: rgba(var(--aura-accent-rgb), 0.65);
+  box-shadow: 0 0 18px rgba(var(--aura-accent-rgb), 0.28);
+}
+
+.aura-switch-thumb {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
+  transform: translateX(0);
+  transition: transform 200ms ease;
+}
+
+.aura-switch[aria-checked='true'] .aura-switch-thumb {
+  transform: translateX(22px);
+}
+
+.aura-switch:focus-visible {
+  outline: 2px solid var(--color-accent-primary);
+  outline-offset: 3px;
+}
+
+.aura-switch:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+[data-theme='light'] .aura-switch:not([aria-checked='true']) {
+  background: rgba(0, 0, 0, 0.12);
+  border-color: rgba(0, 0, 0, 0.18);
+}
+
+@media (max-width: 600px) {
+  .profile-privacy {
+    padding: 22px;
+  }
+  .profile-privacy-row {
+    gap: 14px;
+  }
 }

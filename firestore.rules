@@ -64,6 +64,22 @@ service cloud.firestore {
       allow delete: if isAuthenticated() && resource.data.uid == request.auth.uid;
     }
 
+    // Hashed phone-number lookup collection (exact-match only, never listable)
+    match /phoneLookup/{phoneHash} {
+      // Signed-in users can check a single exact hash; listing/scraping is forbidden
+      allow get: if isAuthenticated();
+      allow list: if false;
+
+      // Users can only create, update, or delete lookup entries pointing to themselves
+      allow create: if isAuthenticated() &&
+                    request.resource.data.uid == request.auth.uid;
+      allow update: if isAuthenticated() &&
+                    resource.data.uid == request.auth.uid &&
+                    request.resource.data.uid == request.auth.uid;
+      allow delete: if isAuthenticated() &&
+                    resource.data.uid == request.auth.uid;
+    }
+
     // Wishes collection
     match /wishes/{wishId} {
       // Allow public read access (for sharing links)
