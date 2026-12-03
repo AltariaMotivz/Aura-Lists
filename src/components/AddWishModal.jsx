@@ -11,6 +11,7 @@ import {
   buildWishListFields,
   isPrivateWish,
   shouldWishBePrivate,
+  computeWishSharedWith,
   privateWishesCollectionPath,
   persistWishListMutation
 } from '../utils/lists';
@@ -75,7 +76,8 @@ const AddWishModal = ({
     try {
       const parsedPriority = formData.priority !== '' ? Number(formData.priority) : null;
       const listFields = buildWishListFields(selectedListIds, availableLists, {
-        wasPrivate: isPrivateWish(initialData)
+        wasPrivate: isPrivateWish(initialData),
+        ownerUid: currentUser.uid
       });
       const dataToSave = {
         name: formData.name,
@@ -170,11 +172,17 @@ const AddWishModal = ({
               );
             })}
           </div>
-          {shouldWishBePrivate(selectedListIds, availableLists, { wasPrivate: isPrivateWish(initialData) }) && (
-            <p style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', marginTop: '8px', fontSize: '0.76rem', color: 'var(--color-accent-primary)' }}>
-              <Lock size={12} aria-hidden="true" /> Only visible to you — hidden from friends and your public profile.
-            </p>
-          )}
+          {shouldWishBePrivate(selectedListIds, availableLists, { wasPrivate: isPrivateWish(initialData) }) && (() => {
+            const sharedCount = computeWishSharedWith(selectedListIds, availableLists, currentUser?.uid).length;
+            return (
+              <p style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', marginTop: '8px', fontSize: '0.76rem', color: 'var(--color-accent-primary)' }}>
+                <Lock size={12} aria-hidden="true" />
+                {sharedCount > 0
+                  ? `Private wish — hidden from your public profile, visible only to you and ${sharedCount} invited ${sharedCount === 1 ? 'person' : 'people'}.`
+                  : 'Only visible to you — hidden from friends and your public profile.'}
+              </p>
+            );
+          })()}
         </div>
 
         <div>

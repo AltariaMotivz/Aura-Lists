@@ -8,7 +8,12 @@ export function wishTime(value) {
   return Number.isFinite(time) ? time : 0;
 }
 
-export function subscribeWishSources(ownerIds, listen, onChange, { includePrivate = false } = {}) {
+export function subscribeWishSources(
+  ownerIds,
+  listen,
+  onChange,
+  { includePrivate = false, includeSharedPrivate = false } = {}
+) {
   const ids = [...new Set(ownerIds.filter(Boolean))];
   const sources = [];
   for (let i = 0; i < ids.length; i += 10) {
@@ -18,6 +23,10 @@ export function subscribeWishSources(ownerIds, listen, onChange, { includePrivat
   }
   if (includePrivate && ids.length === 1) {
     sources.push({ collection: 'privateWishes', ids: [ids[0]], items: [], pending: true, error: false });
+  } else if (includeSharedPrivate && ids.length > 0) {
+    for (const uid of ids) {
+      sources.push({ collection: 'sharedPrivateWishes', ids: [uid], items: [], pending: true, error: false });
+    }
   }
   let active = true;
   const publish = () => {
@@ -41,7 +50,10 @@ export function subscribeWishSources(ownerIds, listen, onChange, { includePrivat
     error => {
       source.pending = false;
       source.items = [];
-      source.error = !(source.collection === 'wishlist' && ['permission-denied', 'firestore/permission-denied'].includes(error.code));
+      const isOptionalDenied =
+        (source.collection === 'wishlist' || source.collection === 'sharedPrivateWishes') &&
+        ['permission-denied', 'firestore/permission-denied'].includes(error?.code);
+      source.error = !isOptionalDenied;
       publish();
     }
   ));

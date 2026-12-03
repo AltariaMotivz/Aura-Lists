@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { NavLink, useLocation } from 'react-router-dom';
 import styles from './AstralSidebar.module.css';
@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { db } from '../firebase';
 import { useAuth } from '../contexts/AuthContext';
+import useFollowers from '../hooks/useFollowers';
 import {
   ALL_LISTS_ID,
   createUserList,
@@ -25,6 +26,7 @@ import {
   deleteUserList,
   notifyWishToast
 } from '../utils/lists';
+import { notifyListShared } from '../utils/social';
 import ListFormModal from './ListFormModal';
 import Dialog from './Dialog';
 
@@ -47,8 +49,30 @@ const AstralSidebar = ({
   loadingFriends
 }) => {
   const location = useLocation();
-  const { currentUser } = useAuth();
+  const { currentUser, userProfile } = useAuth();
+  const { followers } = useFollowers(currentUser?.uid);
   const showMyLists = location.pathname === '/my-wishlist' || location.pathname === '/archive';
+
+  const suggestedPeople = useMemo(() => {
+    const byId = new Map();
+    for (const person of friends) {
+      if (person?.id && person.id !== currentUser?.uid) {
+        byId.set(person.id, { ...person, relationLabel: 'Following' });
+      }
+    }
+    for (const follower of followers) {
+      if (follower?.id && follower.id !== currentUser?.uid) {
+        if (byId.has(follower.id)) {
+          byId.set(follower.id, { ...byId.get(follower.id), relationLabel: 'Following & Follower' });
+        } else {
+          byId.set(follower.id, { ...follower, relationLabel: 'Follower' });
+        }
+      }
+    }
+    return [...byId.values()].sort((a, b) =>
+      (a.displayName || '').toLowerCase().localeCompare((b.displayName || '').toLowerCase())
+    );
+  }, [friends, followers, currentUser?.uid]);
 
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [editingList, setEditingList] = useState(null);
@@ -111,25 +135,52 @@ const AstralSidebar = ({
     };
   }, [menuList, positionMenu]);
 
-  const handleCreateList = async ({ name, icon, isPrivate }) => {
+  const senderProfile = currentUser
+    ? {
+        uid: currentUser.uid,
+        displayName: userProfile?.displayName || currentUser.displayName || '',
+        username: userProfile?.username || '',
+        photoURL: userProfile?.photoURL || currentUser.photoURL || ''
+      }
+    : null;
+
+  const handleCreateList = async ({ name, icon, isPrivate, sharedWith }) => {
     if (!currentUser) return;
-    const created = await createUserList(db, currentUser.uid, { name, icon, isPrivate });
+    const created = await createUserList(db, currentUser.uid, { name, icon, isPrivate, sharedWith });
     if (setActiveListId) setActiveListId(created.id);
+    if (created.isPrivate && created.sharedWith?.length > 0 && senderProfile) {
+      notifyListShared(senderProfile, created.sharedWith, created).catch(() => {});
+    }
+    const shareCount = created.sharedWith?.length || 0;
     notifyWishToast(
       created.isPrivate
-        ? `Created private list “${created.name}”`
+        ? shareCount > 0
+          ? `Created private list “${created.name}” · shared with ${shareCount}`
+          : `Created private list “${created.name}”`
         : `Created list “${created.name}”`
     );
   };
 
-  const handleEditList = async ({ name, icon, isPrivate }) => {
+  const handleEditList = async ({ name, icon, isPrivate, sharedWith }) => {
     if (!currentUser || !editingList) return;
     const visibilityChanged = Boolean(editingList.isPrivate) !== Boolean(isPrivate);
-    await updateUserList(db, currentUser.uid, editingList, { name, icon, isPrivate }, userLists);
+    const updated = await updateUserList(
+      db,
+      currentUser.uid,
+      editingList,
+      { name, icon, isPrivate, sharedWith },
+      userLists
+    );
+    if (updated.newlyInvitedUids?.length > 0 && senderProfile) {
+      notifyListShared(senderProfile, updated.newlyInvitedUids, updated).catch(() => {});
+    }
+    const shareCount = updated.sharedWith?.length || 0;
     notifyWishToast(
       visibilityChanged
-        ? `“${name}” is now ${isPrivate ? 'private' : 'visible to friends'}`
-        : `Updated list “${name}”`
+        ? `“${name}” is now ${isPrivate ? (shareCount > 0 ? `private (${shareCount} invited)` : 'private') : 'visible to friends'}`
+        : updated.newlyInvitedUids?.length > 0
+          ? `Shared “${name}” with ${updated.newlyInvitedUids.length} ${updated.newlyInvitedUids.length === 1 ? 'person' : 'people'}`
+          : `Updated list “${name}”`
     );
   };
 
@@ -215,8 +266,12 @@ const AstralSidebar = ({
                         <Lock
                           size={11}
                           className={styles.privateLockIcon}
-                          aria-label="Private list"
-                          title="Private — only visible to you"
+                          aria-label={list.sharedWith?.length ? `Private list shared with ${list.sharedWith.length}` : 'Private list'}
+                          title={
+                            list.sharedWith?.length
+                              ? `Private — shared with ${list.sharedWith.length} ${list.sharedWith.length === 1 ? 'person' : 'people'}`
+                              : 'Private — only visible to you'
+                          }
                         />
                       )}
                     </button>
@@ -327,6 +382,8 @@ const AstralSidebar = ({
         <ListFormModal
           mode="create"
           existingLists={userLists}
+          suggestedPeople={suggestedPeople}
+          currentUserUid={currentUser?.uid}
           onSubmit={handleCreateList}
           onClose={() => setShowCreateModal(false)}
         />
@@ -338,6 +395,8 @@ const AstralSidebar = ({
           mode="edit"
           initialList={editingList}
           existingLists={userLists}
+          suggestedPeople={suggestedPeople}
+          currentUserUid={currentUser?.uid}
           onSubmit={handleEditList}
           onClose={() => setEditingList(null)}
         />

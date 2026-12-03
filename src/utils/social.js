@@ -121,3 +121,33 @@ export async function markAllNotificationsAsRead(userId, notificationIds = []) {
   }
   await batch.commit();
 }
+
+/**
+ * Sends a notification to each newly invited recipient when a private list is shared with them.
+ * Best-effort: never blocks list saving if a single notification write fails.
+ */
+export async function notifyListShared(sender, recipientIds = [], list) {
+  if (!sender?.uid || !list?.id || !Array.isArray(recipientIds) || recipientIds.length === 0) return;
+  const targets = [...new Set(recipientIds.filter(id => Boolean(id) && id !== sender.uid))];
+  if (!targets.length) return;
+
+  const { db, collection, addDoc } = await getFirestoreTools();
+  const now = new Date().toISOString();
+
+  await Promise.allSettled(
+    targets.map((targetUserId) =>
+      addDoc(collection(db, 'users', targetUserId, 'notifications'), {
+        type: 'list_share',
+        senderId: sender.uid,
+        senderName: sender.displayName || '',
+        senderUsername: sender.username || '',
+        senderPhotoURL: sender.photoURL || '',
+        listId: list.id,
+        listName: list.name || 'Private list',
+        listIcon: list.icon || '',
+        createdAt: now,
+        read: false
+      })
+    )
+  );
+}

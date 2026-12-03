@@ -49,14 +49,21 @@ service cloud.firestore {
         allow create, update, delete: if isOwner(userId);
       }
 
-      // Private Lists subcollection: strictly visible & writable only by the owner
+      // Private Lists subcollection: visible only to owner and users listed in `sharedWith`
       match /privateLists/{listId} {
-        allow read, write: if isOwner(userId);
+        allow read: if isOwner(userId) || (isAuthenticated() && request.auth.uid in resource.data.sharedWith);
+        allow create, update, delete: if isOwner(userId);
       }
 
-      // Private Wishes subcollection: strictly visible & writable only by the owner
+      // Private Wishes subcollection: visible only to owner and users listed in `sharedWith`
       match /privateWishes/{wishId} {
-        allow read, write: if isOwner(userId);
+        allow read: if isOwner(userId) || (isAuthenticated() && request.auth.uid in resource.data.sharedWith);
+        allow create, delete: if isOwner(userId);
+        allow update: if isOwner(userId) || (
+          isAuthenticated() &&
+          request.auth.uid in resource.data.sharedWith &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['claimedBy', 'claimedByName', 'claimedAt', 'purchased'])
+        );
       }
     }
 

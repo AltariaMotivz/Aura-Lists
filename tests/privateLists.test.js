@@ -5,6 +5,9 @@ import {
   STARTER_LISTS,
   isPrivateWish,
   shouldWishBePrivate,
+  normalizeSharedWith,
+  computeNewlyInvitedUids,
+  computeWishSharedWith,
   buildWishListFields,
   formatActivityListBadge,
   getDefaultSelectedListIds,
@@ -15,8 +18,8 @@ import { subscribeWishSources } from '../src/utils/wishSubscriptions.js';
 
 const LISTS_WITH_PRIVATE = [
   ...STARTER_LISTS,
-  { id: 'secret-1', name: 'Secret Ideas', icon: '🤫', isDefault: false, isPrivate: true, createdAt: '2026-02-01T00:00:00.000Z' },
-  { id: 'secret-2', name: 'Self Care Vault', icon: '🌿', isDefault: false, isPrivate: true, createdAt: '2026-02-02T00:00:00.000Z' }
+  { id: 'secret-1', name: 'Secret Ideas', icon: '🤫', isDefault: false, isPrivate: true, sharedWith: ['f1', 'f2'], createdAt: '2026-02-01T00:00:00.000Z' },
+  { id: 'secret-2', name: 'Self Care Vault', icon: '🌿', isDefault: false, isPrivate: true, sharedWith: ['f2', 'f3'], createdAt: '2026-02-02T00:00:00.000Z' }
 ];
 
 test('shouldWishBePrivate returns true only when all resolved lists are private', () => {
@@ -124,4 +127,65 @@ test('subscribeWishSources subscribes to privateWishes only for single-owner pri
   );
   stopFeed();
   assert.deepEqual(feedCalls.map(c => c.collection), ['wishes', 'wishlist']);
+});
+
+test('normalizeSharedWith deduplicates, strips owner UID, and sorts', () => {
+  assert.deepEqual(normalizeSharedWith(['u2', 'u1', '', 'u2', 'owner'], 'owner'), ['u1', 'u2']);
+  assert.deepEqual(normalizeSharedWith(null, 'owner'), []);
+});
+
+test('computeNewlyInvitedUids returns only newly added recipients', () => {
+  assert.deepEqual(computeNewlyInvitedUids(['u1', 'u2'], ['u2', 'u3', 'u4'], 'owner'), ['u3', 'u4']);
+  assert.deepEqual(computeNewlyInvitedUids(['u1', 'u2'], ['u1'], 'owner'), []);
+  assert.deepEqual(computeNewlyInvitedUids([], ['u1', 'owner'], 'owner'), ['u1']);
+});
+
+test('computeWishSharedWith and buildWishListFields sync sharedWith union for private wishes only', () => {
+  assert.deepEqual(computeWishSharedWith(['secret-1', 'secret-2'], LISTS_WITH_PRIVATE), ['f1', 'f2', 'f3']);
+
+  const privateWishFields = buildWishListFields(['secret-1', 'secret-2'], LISTS_WITH_PRIVATE);
+  assert.equal(privateWishFields.isPrivate, true);
+  assert.deepEqual(privateWishFields.sharedWith, ['f1', 'f2', 'f3']);
+
+  const mixedWishFields = buildWishListFields(['secret-1', 'birthday'], LISTS_WITH_PRIVATE);
+  assert.equal(mixedWishFields.isPrivate, false);
+  assert.deepEqual(mixedWishFields.sharedWith, []);
+
+  const orphanedPrivateFields = buildWishListFields([], LISTS_WITH_PRIVATE, { wasPrivate: true });
+  assert.equal(orphanedPrivateFields.isPrivate, true);
+  assert.deepEqual(orphanedPrivateFields.sharedWith, []);
+});
+
+test('formatActivityListBadge resolves shared private list names only when allowPrivate is true', () => {
+  const privateWish = { id: 'w-priv', listIds: ['secret-1'], tags: ['Secret Ideas'] };
+  assert.equal(formatActivityListBadge(privateWish, LISTS_WITH_PRIVATE), '');
+  assert.equal(formatActivityListBadge(privateWish, LISTS_WITH_PRIVATE, { allowPrivate: true }), 'Secret Ideas');
+});
+
+test('subscribeWishSources subscribes to sharedPrivateWishes per friend and ignores permission-denied gracefully', () => {
+  const calls = [];
+  let latestState = null;
+  const stop = subscribeWishSources(
+    ['f1', 'f2'],
+    (collection, ids, next, fail) => {
+      calls.push({ collection, ids });
+      if (collection === 'sharedPrivateWishes' && ids[0] === 'f2') {
+        fail({ code: 'permission-denied' });
+      } else if (collection === 'sharedPrivateWishes' && ids[0] === 'f1') {
+        next([{ id: 'sp1', name: 'Secret Gift', createdAt: '2026-03-01T00:00:00.000Z', isPrivate: true }]);
+      } else {
+        next([]);
+      }
+      return () => {};
+    },
+    (state) => { latestState = state; },
+    { includeSharedPrivate: true }
+  );
+  stop();
+
+  const sharedCalls = calls.filter(c => c.collection === 'sharedPrivateWishes');
+  assert.deepEqual(sharedCalls.map(c => c.ids), [['f1'], ['f2']]);
+  assert.equal(latestState.error, false);
+  assert.equal(latestState.items.length, 1);
+  assert.equal(latestState.items[0].id, 'sp1');
 });

@@ -144,6 +144,231 @@
   flex-shrink: 0;
 }
 
+.sharePanel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 15px;
+  background: rgba(var(--aura-secondary-rgb), 0.06);
+  border: 1px solid rgba(var(--aura-secondary-rgb), 0.2);
+}
+
+.shareHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.shareTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+.shareCountPill {
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(var(--aura-accent-rgb), 0.14);
+  color: var(--color-accent-primary);
+  border: 1px solid rgba(var(--aura-accent-rgb), 0.28);
+}
+
+.selectedChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.personChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px 4px 5px;
+  border-radius: 999px;
+  background: rgba(var(--aura-accent-rgb), 0.14);
+  border: 1px solid rgba(var(--aura-accent-rgb), 0.34);
+  font-size: 0.76rem;
+  color: var(--color-text-primary);
+  max-width: 100%;
+}
+
+.chipAvatar {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: rgba(var(--aura-secondary-rgb), 0.28);
+  display: grid;
+  place-items: center;
+  font-size: 0.68rem;
+  font-weight: 700;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.chipAvatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.chipName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 130px;
+}
+
+.chipRemove {
+  border: 0;
+  background: transparent;
+  color: var(--color-text-secondary);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  padding: 2px;
+  border-radius: 50%;
+}
+
+.chipRemove:hover {
+  color: var(--color-text-primary);
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.peopleSearchRow {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.peopleSearchInput {
+  padding: 8px 12px;
+  font-size: 0.82rem;
+  min-width: 0;
+  flex: 1;
+}
+
+.peopleSearchBtn {
+  padding: 8px 11px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.peopleSection {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.peopleSubheading {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
+}
+
+.peopleList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 155px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.personRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 12px;
+  border: 1px solid var(--color-border);
+  background: var(--color-glass-bg);
+  color: var(--color-text-primary);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 150ms ease, background 150ms ease;
+}
+
+.personRow:hover {
+  border-color: rgba(var(--aura-accent-rgb), 0.4);
+  background: rgba(var(--aura-accent-rgb), 0.08);
+}
+
+.personRowSelected {
+  border-color: var(--color-accent-primary);
+  background: rgba(var(--aura-accent-rgb), 0.14);
+}
+
+.personAvatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: rgba(var(--aura-secondary-rgb), 0.25);
+  display: grid;
+  place-items: center;
+  font-size: 0.78rem;
+  font-weight: 700;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.personAvatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.personMeta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.personMeta strong {
+  font-size: 0.8rem;
+  color: var(--color-text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.personMeta small {
+  font-size: 0.7rem;
+  color: var(--color-text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.personAction {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--color-accent-primary);
+  flex-shrink: 0;
+}
+
+.peopleHint {
+  margin: 0;
+  font-size: 0.75rem;
+  line-height: 1.5;
+  color: var(--color-text-secondary);
+}
+
 .actions {
   display: flex;
   justify-content: flex-end;

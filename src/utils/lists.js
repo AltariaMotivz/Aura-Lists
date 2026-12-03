@@ -16,6 +16,44 @@ export const privateListsCollectionPath = (uid) => `users/${uid}/privateLists`;
 export const privateWishesCollectionPath = (uid) => `users/${uid}/privateWishes`;
 
 /**
+ * Normalizes a list of invited user UIDs: deduplicates, strips empty entries,
+ * removes the owner's own UID, and sorts for stable comparisons.
+ */
+export function normalizeSharedWith(sharedWith = [], ownerUid = null) {
+  if (!Array.isArray(sharedWith)) return [];
+  return [...new Set(
+    sharedWith
+      .map(id => String(id || '').trim())
+      .filter(id => Boolean(id) && id !== ownerUid)
+  )].sort();
+}
+
+/**
+ * Computes which UIDs were newly added to `sharedWith` (for sending invite notifications).
+ */
+export function computeNewlyInvitedUids(prevSharedWith = [], nextSharedWith = [], ownerUid = null) {
+  const prevSet = new Set(normalizeSharedWith(prevSharedWith, ownerUid));
+  return normalizeSharedWith(nextSharedWith, ownerUid).filter(uid => !prevSet.has(uid));
+}
+
+/**
+ * Computes the effective `sharedWith` array for a private wish by taking the union
+ * of `sharedWith` across all matched private lists it belongs to.
+ */
+export function computeWishSharedWith(listIds = [], lists = [], ownerUid = null) {
+  const deduped = [...new Set((Array.isArray(listIds) ? listIds : []).filter(Boolean))];
+  const byId = new Map(lists.map(list => [list.id, list]));
+  const invited = [];
+  for (const id of deduped) {
+    const list = byId.get(id);
+    if (list?.isPrivate && Array.isArray(list.sharedWith)) {
+      invited.push(...list.sharedWith);
+    }
+  }
+  return normalizeSharedWith(invited, ownerUid);
+}
+
+/**
  * Returns true if a wish currently lives in the owner-only privateWishes collection
  * or is flagged as private.
  */
@@ -102,11 +140,13 @@ export function resolveWishLists(wish, lists = []) {
 
 /**
  * Formats the eyebrow list badge label for a wish on the Dashboard activity feed
- * (e.g. "Holiday" or "Holiday · Birthday"). Never exposes private list names.
+ * (e.g. "Holiday" or "Holiday · Birthday").
+ * Never exposes private list names unless `allowPrivate` is explicitly true
+ * (used only for private wishes already shared with the signed-in viewer).
  */
-export function formatActivityListBadge(wish, ownerLists = []) {
+export function formatActivityListBadge(wish, ownerLists = [], { allowPrivate = false } = {}) {
   const rawCatalog = ownerLists.length > 0 ? ownerLists : STARTER_LISTS;
-  const catalog = rawCatalog.filter(list => !list.isPrivate);
+  const catalog = allowPrivate ? rawCatalog : rawCatalog.filter(list => !list.isPrivate);
   if (!Array.isArray(wish?.listIds)) {
     const holidayId = findHolidayListId(catalog);
     const holidayList = holidayId ? catalog.find(list => list.id === holidayId) : null;
@@ -126,7 +166,13 @@ export function formatActivityListBadge(wish, ownerLists = []) {
   }
 
   if (wish.listIds.length > 0 && Array.isArray(wish.tags) && wish.tags.length > 0) {
-    return [...new Set(wish.tags.filter(Boolean))].join(' · ');
+    const privateNames = allowPrivate
+      ? new Set()
+      : new Set(rawCatalog.filter(l => l.isPrivate).map(l => (l.name || '').trim().toLowerCase()));
+    const safeTags = [...new Set(wish.tags.filter(Boolean))].filter(
+      tag => !privateNames.has(String(tag).trim().toLowerCase())
+    );
+    if (safeTags.length > 0) return safeTags.join(' · ');
   }
 
   return '';
@@ -201,11 +247,11 @@ export function computeListIdsAfterListDelete(wish, deletedListId, lists = []) {
 }
 
 /**
- * Builds the Firestore update payload (`listIds`, `isPrivate`, plus synced `theme` & `tags`).
+ * Builds the Firestore update payload (`listIds`, `isPrivate`, `sharedWith`, plus synced `theme` & `tags`).
  * When a wish is public (`isPrivate: false`), only public list names are written to
  * `theme` and `tags` so private list names never leak to friends.
  */
-export function buildWishListFields(nextListIds = [], lists = [], { wasPrivate = false } = {}) {
+export function buildWishListFields(nextListIds = [], lists = [], { wasPrivate = false, ownerUid = null } = {}) {
   const deduped = [...new Set(nextListIds.filter(Boolean))];
   const byId = new Map(lists.map(list => [list.id, list]));
   const matched = deduped.map(id => byId.get(id)).filter(Boolean);
@@ -214,6 +260,7 @@ export function buildWishListFields(nextListIds = [], lists = [], { wasPrivate =
   return {
     listIds: deduped,
     isPrivate,
+    sharedWith: isPrivate ? computeWishSharedWith(deduped, lists, ownerUid) : [],
     theme: visibleMatched[0]?.name || 'Wish',
     tags: visibleMatched.map(list => list.name)
   };
@@ -319,19 +366,21 @@ export async function seedStarterLists(db, uid) {
   return seeded;
 }
 
-export async function createUserList(db, uid, { name, icon = '', isPrivate = false }) {
+export async function createUserList(db, uid, { name, icon = '', isPrivate = false, sharedWith = [] }) {
   const trimmedName = (name || '').trim();
   if (!uid || !trimmedName) throw new Error('List name is required.');
   const { collection, doc, setDoc } = await import('firebase/firestore');
   const targetCollection = isPrivate ? privateListsCollectionPath(uid) : `users/${uid}/lists`;
   const listRef = doc(collection(db, targetCollection));
+  const normalizedSharedWith = isPrivate ? normalizeSharedWith(sharedWith, uid) : [];
   const payload = {
     id: listRef.id,
     name: trimmedName,
     icon: (icon || '').trim(),
     createdAt: new Date().toISOString(),
     isDefault: false,
-    isPrivate: Boolean(isPrivate)
+    isPrivate: Boolean(isPrivate),
+    sharedWith: normalizedSharedWith
   };
   await setDoc(listRef, payload);
   return payload;
@@ -348,12 +397,15 @@ export async function renameUserList(db, uid, listId, { name, icon = '' }) {
 }
 
 /**
- * Updates a list's name, icon, and/or privacy setting.
- * When `isPrivate` changes, atomically moves the list doc between `users/{uid}/lists`
- * and `users/{uid}/privateLists`, and migrates any affected wishes between `wishes`
- * and `users/{uid}/privateWishes` so Firestore security rules stay strictly enforced.
+ * Updates a list's name, icon, privacy setting, and/or `sharedWith` audience.
+ * - When `isPrivate` changes, atomically moves the list doc between `users/{uid}/lists`
+ *   and `users/{uid}/privateLists` and migrates affected wishes between `wishes` and
+ *   `users/{uid}/privateWishes`.
+ * - When `sharedWith` changes on a private list, syncs `sharedWith` on every private
+ *   wish referencing that list so Firestore rules stay strictly aligned.
+ * Returns `{ ...updatedList, newlyInvitedUids }`.
  */
-export async function updateUserList(db, uid, existingList, { name, icon = '', isPrivate }, allLists = []) {
+export async function updateUserList(db, uid, existingList, { name, icon = '', isPrivate, sharedWith }, allLists = []) {
   const trimmedName = (name || '').trim();
   if (!uid || !existingList?.id || !trimmedName) throw new Error('List name is required.');
   const { doc, updateDoc } = await import('firebase/firestore');
@@ -362,14 +414,31 @@ export async function updateUserList(db, uid, existingList, { name, icon = '', i
   const nextPrivate = isPrivate === undefined ? wasPrivate : Boolean(isPrivate);
   const cleanedIcon = (icon || '').trim();
   const listId = existingList.id;
+  const prevSharedWith = wasPrivate ? normalizeSharedWith(existingList.sharedWith, uid) : [];
+  const nextSharedWith = nextPrivate
+    ? normalizeSharedWith(sharedWith === undefined ? existingList.sharedWith : sharedWith, uid)
+    : [];
+  const sharedChanged =
+    prevSharedWith.length !== nextSharedWith.length ||
+    prevSharedWith.some((id, idx) => id !== nextSharedWith[idx]);
+  const newlyInvitedUids = nextPrivate
+    ? computeNewlyInvitedUids(prevSharedWith, nextSharedWith, uid)
+    : [];
 
-  if (wasPrivate === nextPrivate) {
+  if (wasPrivate === nextPrivate && !sharedChanged) {
     const colPath = nextPrivate ? privateListsCollectionPath(uid) : `users/${uid}/lists`;
     await updateDoc(doc(db, colPath, listId), {
       name: trimmedName,
       icon: cleanedIcon
     });
-    return { ...existingList, name: trimmedName, icon: cleanedIcon, isPrivate: nextPrivate };
+    return {
+      ...existingList,
+      name: trimmedName,
+      icon: cleanedIcon,
+      isPrivate: nextPrivate,
+      sharedWith: nextSharedWith,
+      newlyInvitedUids: []
+    };
   }
 
   const nextList = {
@@ -377,14 +446,25 @@ export async function updateUserList(db, uid, existingList, { name, icon = '', i
     id: listId,
     name: trimmedName,
     icon: cleanedIcon,
-    isPrivate: nextPrivate
+    isPrivate: nextPrivate,
+    sharedWith: nextSharedWith
   };
   const nextLists = allLists.map(l => (l.id === listId ? nextList : l));
 
-  const fromListRef = doc(db, wasPrivate ? privateListsCollectionPath(uid) : `users/${uid}/lists`, listId);
-  const toListRef = doc(db, nextPrivate ? privateListsCollectionPath(uid) : `users/${uid}/lists`, listId);
+  const operations = [];
+  if (wasPrivate !== nextPrivate) {
+    const fromListRef = doc(db, wasPrivate ? privateListsCollectionPath(uid) : `users/${uid}/lists`, listId);
+    const toListRef = doc(db, nextPrivate ? privateListsCollectionPath(uid) : `users/${uid}/lists`, listId);
+    operations.push({ type: 'move', fromRef: fromListRef, toRef: toListRef, data: nextList });
+  } else {
+    const colPath = nextPrivate ? privateListsCollectionPath(uid) : `users/${uid}/lists`;
+    operations.push({
+      type: 'update',
+      ref: doc(db, colPath, listId),
+      data: { name: trimmedName, icon: cleanedIcon, sharedWith: nextSharedWith }
+    });
+  }
 
-  const operations = [{ type: 'move', fromRef: fromListRef, toRef: toListRef, data: nextList }];
   const ownerWishes = await fetchAllOwnerWishes(db, uid);
   const privateWishPath = privateWishesCollectionPath(uid);
 
@@ -392,7 +472,10 @@ export async function updateUserList(db, uid, existingList, { name, icon = '', i
     const effectiveIds = getEffectiveListIds(wishEntry.data, allLists);
     if (!effectiveIds.includes(listId)) continue;
 
-    const fields = buildWishListFields(effectiveIds, nextLists, { wasPrivate: wishEntry.isPrivateDoc });
+    const fields = buildWishListFields(effectiveIds, nextLists, {
+      wasPrivate: wishEntry.isPrivateDoc,
+      ownerUid: uid
+    });
     const nextIsPrivate = fields.isPrivate;
 
     if (nextIsPrivate !== wishEntry.isPrivateDoc) {
@@ -413,7 +496,7 @@ export async function updateUserList(db, uid, existingList, { name, icon = '', i
   }
 
   await commitOperationsInBatches(db, operations);
-  return nextList;
+  return { ...nextList, newlyInvitedUids };
 }
 
 /**

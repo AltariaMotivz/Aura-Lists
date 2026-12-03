@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
-import { Bell, Sparkles, UserPlus, Check, ChevronRight, X } from 'lucide-react';
+import { Bell, Sparkles, UserPlus, Check, ChevronRight, X, Lock } from 'lucide-react';
 import useNotifications from '../hooks/useNotifications';
 import { displayName as formatDisplayName } from '../utils/profile';
 import { formatRelativeTime } from '../utils/social';
@@ -70,7 +70,10 @@ export default function NotificationBell() {
     }
     setIsOpen(false);
     if (notif.senderId) {
-      navigate(`/friend/${notif.senderId}`);
+      const target = notif.type === 'list_share' && notif.listId
+        ? `/friend/${notif.senderId}?list=${encodeURIComponent(notif.listId)}`
+        : `/friend/${notif.senderId}`;
+      navigate(target);
     }
   };
 
@@ -164,6 +167,7 @@ export default function NotificationBell() {
                 notifications.map((notif) => {
                   const name = formatDisplayName(notif.senderName);
                   const isFollow = notif.type === 'follow';
+                  const isListShare = notif.type === 'list_share';
 
                   return (
                     <div
@@ -193,13 +197,31 @@ export default function NotificationBell() {
                             <UserPlus size={9} color="#000" />
                           </span>
                         )}
+                        {isListShare && (
+                          <span className={styles.followIconBadge} style={{ background: '#fbbf24' }}>
+                            <Lock size={9} color="#000" />
+                          </span>
+                        )}
                       </div>
 
                       {/* Content */}
                       <div className={styles.notifContent}>
                         <p className={styles.notifText}>
                           <strong>{name}</strong>{' '}
-                          {isFollow ? 'started following your universe.' : 'sent an update.'}
+                          {isFollow ? (
+                            'started following your universe.'
+                          ) : isListShare ? (
+                            <>
+                              shared a private list with you:{' '}
+                              <strong>
+                                {notif.listIcon ? `${notif.listIcon} ` : ''}
+                                {notif.listName || 'Private list'}
+                              </strong>
+                              .
+                            </>
+                          ) : (
+                            'sent an update.'
+                          )}
                         </p>
                         <div className={styles.notifMeta}>
                           {notif.senderUsername && (

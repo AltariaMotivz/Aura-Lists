@@ -196,17 +196,24 @@ const WishCard = ({
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
             {assignedLists.length > 0 ? (
               assignedLists.map((list) => (
-                <span key={list.id} className={styles.listBadge}>
+                <span
+                  key={list.id}
+                  className={styles.listBadge}
+                  style={list.isPrivate ? { borderColor: 'rgba(251, 191, 36, 0.42)', background: 'rgba(251, 191, 36, 0.12)' } : undefined}
+                >
+                  {list.isPrivate && (
+                    <Lock size={11} aria-label="Private list" style={{ color: '#fbbf24', flexShrink: 0 }} />
+                  )}
                   {list.icon && <span aria-hidden="true">{list.icon}</span>}
                   <span>{list.name}</span>
-                  {isOwner && list.isPrivate && (
-                    <Lock size={11} aria-label="Private list" style={{ opacity: 0.85 }} />
-                  )}
                 </span>
               ))
-            ) : isOwner && isPrivateWish(item) ? (
-              <span className={styles.listBadge}>
-                <Lock size={11} aria-hidden="true" />
+            ) : isPrivateWish(item) ? (
+              <span
+                className={styles.listBadge}
+                style={{ borderColor: 'rgba(251, 191, 36, 0.42)', background: 'rgba(251, 191, 36, 0.12)' }}
+              >
+                <Lock size={11} aria-hidden="true" style={{ color: '#fbbf24' }} />
                 <span>Private</span>
               </span>
             ) : userLists.length > 0 ? (

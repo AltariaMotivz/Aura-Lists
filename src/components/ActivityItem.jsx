@@ -1,13 +1,26 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
+import { Lock } from 'lucide-react';
 import styles from './ActivityItem.module.css';
 import { wishTime } from '../utils/wishSubscriptions';
-import { formatActivityListBadge } from '../utils/lists';
+import { formatActivityListBadge, isPrivateWish, resolveWishLists } from '../utils/lists';
 
 const ActivityItem = ({ item, friend, ownerLists = [], onSelect }) => {
   const navigate = useNavigate();
+  const isPrivate = isPrivateWish(item);
+  const matchedLists = resolveWishLists(item, ownerLists);
+  const primaryPrivateList = isPrivate ? matchedLists.find(list => list.isPrivate) : null;
 
-  const open = () => onSelect ? onSelect() : navigate(`/friend/${friend.id}`);
+  const open = () => {
+    if (onSelect) {
+      onSelect();
+      return;
+    }
+    const targetUrl = primaryPrivateList
+      ? `/friend/${friend.id}?list=${encodeURIComponent(primaryPrivateList.id)}`
+      : `/friend/${friend.id}`;
+    navigate(targetUrl);
+  };
 
   const formatDisplayName = (name) => {
     if (!name) return 'Someone';
@@ -31,10 +44,16 @@ const ActivityItem = ({ item, friend, ownerLists = [], onSelect }) => {
     return `${days}d ago`;
   };
 
-  const listBadge = formatActivityListBadge(item, ownerLists);
+  const listBadge = formatActivityListBadge(item, ownerLists, { allowPrivate: isPrivate });
 
   return (
-    <div className={`${styles.activityRow} aura-enter`} role="link" tabIndex={0} onKeyDown={e => { if (e.key === 'Enter') open(); }} onClick={open}>
+    <div
+      className={`${styles.activityRow} ${isPrivate ? styles.privateActivityRow : ''} aura-enter`}
+      role="link"
+      tabIndex={0}
+      onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } }}
+      onClick={open}
+    >
       <div className={styles.avatar}>
         {friend?.photoURL ? (
           <img src={friend.photoURL} alt={formatDisplayName(friend.displayName)} />
@@ -45,12 +64,22 @@ const ActivityItem = ({ item, friend, ownerLists = [], onSelect }) => {
 
       <div className={styles.content}>
         <p className={styles.actionText}>
-          <span className={styles.friendName}>{formatDisplayName(friend?.displayName)}</span> added a new wish: <span className={styles.itemName}>{item.name}</span>
+          <span className={styles.friendName}>{formatDisplayName(friend?.displayName)}</span>{' '}
+          {isPrivate ? 'added to a private list:' : 'added a new wish:'}{' '}
+          <span className={styles.itemName}>{item.name}</span>
         </p>
 
         <div className={styles.metaRow}>
-          {listBadge && (
-            <span className={styles.themeTag}>{listBadge}</span>
+          {isPrivate ? (
+            <>
+              <span className={styles.privateTag}>
+                <Lock size={10} aria-hidden="true" />
+                Private{listBadge ? ` · ${listBadge}` : ' list'}
+              </span>
+              <span className={styles.sharedBadge}>Shared with you</span>
+            </>
+          ) : (
+            listBadge && <span className={styles.themeTag}>{listBadge}</span>
           )}
           <span className={styles.timeAgo}>{getTimeAgo(item.createdAt)}</span>
         </div>

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useParams, Link, useOutletContext, Navigate } from 'react-router-dom';
+import { useParams, Link, useOutletContext, Navigate, useSearchParams } from 'react-router-dom';
 import { db } from '../firebase';
 import useWishes from '../hooks/useWishes';
 import useUserLists from '../hooks/useUserLists';
@@ -10,7 +10,7 @@ import CheckoutDrawer from '../components/CheckoutDrawer';
 import SkeletonGrid from '../components/SkeletonGrid';
 import Dialog from '../components/Dialog';
 import { PageHeading, EmptyScene } from '../components/UniverseScene';
-import { UserMinus, UserPlus, Search, ArrowLeft, Gift, Layers } from 'lucide-react';
+import { UserMinus, UserPlus, Search, ArrowLeft, Gift, Layers, Lock } from 'lucide-react';
 import { displayName } from '../utils/profile';
 import { useAuth } from '../contexts/AuthContext';
 import { followUser, unfollowUser } from '../utils/social';
@@ -18,12 +18,19 @@ import styles from './FriendWishlist.module.css';
 
 export default function FriendWishlist() {
   const { friendId } = useParams();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedListId = searchParams.get('list');
   const { friends } = useOutletContext();
   const { currentUser } = useAuth();
   const [friendProfile, setFriendProfile] = useState(null);
-  const { items, loading, error: wishError, retry } = useWishes([friendId]);
-  const { lists: friendLists } = useUserLists(friendId, { autoSeed: false });
-  const [selectedListId, setSelectedListId] = useState(ALL_LISTS_ID);
+  const { items, loading, error: wishError, retry } = useWishes([friendId], {
+    viewerUid: currentUser?.uid
+  });
+  const { lists: friendLists } = useUserLists(friendId, {
+    autoSeed: false,
+    viewerUid: currentUser?.uid
+  });
+  const [selectedListId, setSelectedListId] = useState(() => requestedListId || ALL_LISTS_ID);
   const [pendingCheckoutItem, setPendingCheckoutItem] = useState(null);
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('Available');
@@ -61,7 +68,7 @@ export default function FriendWishlist() {
 
   useEffect(() => {
     setFriendProfile(null);
-    setSelectedListId(ALL_LISTS_ID);
+    setSelectedListId(requestedListId || ALL_LISTS_ID);
     setSearch('');
     setStatus('Available');
     setError('');
@@ -85,17 +92,30 @@ export default function FriendWishlist() {
     fetchProfile();
 
     return () => { isMounted = false; };
-  }, [friendId]);
+  }, [friendId, requestedListId]);
 
   if (isSelf) {
     return <Navigate to="/my-wishlist" replace />;
   }
+
+  const handleSelectList = (listId) => {
+    setSelectedListId(listId);
+    if (searchParams.get('list')) {
+      const next = new URLSearchParams(searchParams);
+      if (listId === ALL_LISTS_ID) next.delete('list');
+      else next.set('list', listId);
+      setSearchParams(next, { replace: true });
+    }
+  };
 
   const activeItems = items.filter(item => !item.isArchived && item.status !== 'received');
   const resolvedSelectedListId =
     selectedListId === ALL_LISTS_ID || friendLists.some(list => list.id === selectedListId)
       ? selectedListId
       : ALL_LISTS_ID;
+  const activeFriendList = resolvedSelectedListId !== ALL_LISTS_ID
+    ? friendLists.find(list => list.id === resolvedSelectedListId) || null
+    : null;
 
   const filtered = activeItems.filter(item =>
     wishMatchesList(item, resolvedSelectedListId, friendLists) &&
@@ -144,7 +164,7 @@ export default function FriendWishlist() {
               type="button"
               aria-pressed={resolvedSelectedListId === ALL_LISTS_ID}
               className={`${styles.listFilterPill} ${resolvedSelectedListId === ALL_LISTS_ID ? styles.listFilterPillActive : ''}`}
-              onClick={() => setSelectedListId(ALL_LISTS_ID)}
+              onClick={() => handleSelectList(ALL_LISTS_ID)}
             >
               <span>All Wishes</span>
               <span className={styles.listFilterCount}>{activeItems.length}</span>
@@ -157,9 +177,11 @@ export default function FriendWishlist() {
                   key={list.id}
                   type="button"
                   aria-pressed={isActive}
-                  className={`${styles.listFilterPill} ${isActive ? styles.listFilterPillActive : ''}`}
-                  onClick={() => setSelectedListId(list.id)}
+                  title={list.isPrivate ? 'Private list shared with you' : undefined}
+                  className={`${styles.listFilterPill} ${list.isPrivate ? styles.listFilterPillPrivate : ''} ${isActive ? styles.listFilterPillActive : ''}`}
+                  onClick={() => handleSelectList(list.id)}
                 >
+                  {list.isPrivate && <Lock size={12} className={styles.listFilterLock} aria-label="Private list" />}
                   {list.icon && <span aria-hidden="true">{list.icon}</span>}
                   <span>{list.name}</span>
                   <span className={styles.listFilterCount}>{count}</span>
@@ -167,6 +189,12 @@ export default function FriendWishlist() {
               );
             })}
           </div>
+          {activeFriendList?.isPrivate && (
+            <p className={styles.sharedPrivateBanner}>
+              <Lock size={13} aria-hidden="true" />
+              <span>Private list · Shared selectively with you</span>
+            </p>
+          )}
         </div>
       )}
 

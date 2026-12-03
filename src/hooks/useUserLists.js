@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { collection, onSnapshot } from 'firebase/firestore';
+import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import { db } from '../firebase';
 import {
   STARTER_LISTS,
@@ -9,17 +9,14 @@ import {
 } from '../utils/lists';
 
 /**
- * Subscribes to `users/{userId}/lists` (and, when `includePrivate` is true for the owner,
- * also `users/{userId}/privateLists`).
- * - For the signed-in owner (`autoSeed: true`), automatically seeds the 3 default
- *   starter lists ("Holiday", "Birthday", "Everyday") if the user has no public lists yet
- *   and hasn't already been seeded.
- * - For read-only friend views (`autoSeed: false`, `includePrivate: false`), reads ONLY
- *   public lists and falls back to virtual starter lists when the friend hasn't migrated yet.
+ * Subscribes to `users/{userId}/lists` and:
+ * - When `includePrivate` is true (owner): subscribes to all of `users/{userId}/privateLists`.
+ * - When `viewerUid` is provided for a friend view (`!includePrivate && viewerUid !== userId`):
+ *   subscribes to `users/{userId}/privateLists` where `sharedWith` contains `viewerUid`.
  */
 export default function useUserLists(
   userId,
-  { autoSeed = false, listsSeeded = false, includePrivate = false } = {}
+  { autoSeed = false, listsSeeded = false, includePrivate = false, viewerUid = null } = {}
 ) {
   const [state, setState] = useState({ userId: null, lists: [], loading: Boolean(userId), error: false });
   const seededForUidRef = useRef(null);
@@ -27,10 +24,13 @@ export default function useUserLists(
   useEffect(() => {
     if (!userId) return;
 
+    const loadSharedPrivate = Boolean(!includePrivate && viewerUid && viewerUid !== userId);
+    const shouldSubPrivate = includePrivate || loadSharedPrivate;
+
     let publicDocs = [];
     let privateDocs = [];
     let publicReady = false;
-    let privateReady = !includePrivate;
+    let privateReady = !shouldSubPrivate;
     let hasError = false;
 
     const publish = () => {
@@ -78,20 +78,28 @@ export default function useUserLists(
     );
 
     let unsubPrivate = null;
-    if (includePrivate) {
+    if (shouldSubPrivate) {
+      const privateRef = collection(db, privateListsCollectionPath(userId));
+      const privateSource = includePrivate
+        ? privateRef
+        : query(privateRef, where('sharedWith', 'array-contains', viewerUid));
+
       unsubPrivate = onSnapshot(
-        collection(db, privateListsCollectionPath(userId)),
+        privateSource,
         (snapshot) => {
           privateDocs = snapshot.docs.map(d => ({
             ...d.data(),
             id: d.id,
-            isPrivate: true
+            isPrivate: true,
+            isSharedWithViewer: loadSharedPrivate
           }));
           privateReady = true;
           publish();
         },
         (err) => {
-          console.error('Error fetching private lists:', err);
+          if (includePrivate) {
+            console.error('Error fetching private lists:', err);
+          }
           privateDocs = [];
           privateReady = true;
           publish();
@@ -103,7 +111,7 @@ export default function useUserLists(
       unsubPublic();
       if (unsubPrivate) unsubPrivate();
     };
-  }, [userId, autoSeed, listsSeeded, includePrivate]);
+  }, [userId, autoSeed, listsSeeded, includePrivate, viewerUid]);
 
   if (!userId) {
     return { lists: [], loading: false, error: false };

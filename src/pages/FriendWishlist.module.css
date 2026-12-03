@@ -215,6 +215,46 @@
   background: rgba(var(--aura-accent-rgb), 0.18);
 }
 
+.listFilterPillPrivate {
+  border-color: rgba(251, 191, 36, 0.38);
+  background: rgba(251, 191, 36, 0.08);
+}
+
+.listFilterLock {
+  color: #fbbf24;
+  flex-shrink: 0;
+}
+
+:global([data-theme='light']) .listFilterPillPrivate {
+  border-color: rgba(180, 83, 9, 0.34);
+  background: rgba(217, 119, 6, 0.09);
+}
+
+:global([data-theme='light']) .listFilterLock {
+  color: #b45309;
+}
+
+.sharedPrivateBanner {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  width: fit-content;
+  margin: 2px 0 0;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: #fbbf24;
+  background: rgba(251, 191, 36, 0.12);
+  border: 1px solid rgba(251, 191, 36, 0.32);
+}
+
+:global([data-theme='light']) .sharedPrivateBanner {
+  color: #b45309;
+  background: rgba(217, 119, 6, 0.1);
+  border-color: rgba(180, 83, 9, 0.3);
+}
+
 @media (max-width: 600px) {
   .listFilterPills {
     gap: 7px;

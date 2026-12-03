@@ -4,7 +4,7 @@ import { db } from '../firebase';
 import { subscribeWishSources } from '../utils/wishSubscriptions';
 import { privateWishesCollectionPath } from '../utils/lists';
 
-export default function useWishes(ownerIds, { includePrivateForUid = null } = {}) {
+export default function useWishes(ownerIds, { includePrivateForUid = null, viewerUid = null } = {}) {
   const key = JSON.stringify([...new Set(ownerIds.filter(Boolean))].sort());
   const [attempt, setAttempt] = useState(0);
   const [state, setState] = useState({ items: [], loading: true, error: false });
@@ -14,6 +14,7 @@ export default function useWishes(ownerIds, { includePrivateForUid = null } = {}
     const includePrivate = Boolean(
       includePrivateForUid && parsedIds.length === 1 && parsedIds[0] === includePrivateForUid
     );
+    const includeSharedPrivate = Boolean(!includePrivate && viewerUid && parsedIds.length > 0);
 
     return subscribeWishSources(
       parsedIds,
@@ -36,6 +37,31 @@ export default function useWishes(ownerIds, { includePrivateForUid = null } = {}
           );
         }
 
+        if (name === 'sharedPrivateWishes') {
+          const ownerId = ids[0];
+          if (!ownerId || ownerId === viewerUid) {
+            next([]);
+            return () => {};
+          }
+          const privatePath = privateWishesCollectionPath(ownerId);
+          return onSnapshot(
+            query(collection(db, privatePath), where('sharedWith', 'array-contains', viewerUid)),
+            snapshot => {
+              next(
+                snapshot.docs.map(document => ({
+                  ...document.data(),
+                  id: document.id,
+                  collectionName: privatePath,
+                  ownerId: document.data()?.ownerId || ownerId,
+                  isPrivate: true,
+                  isSharedPrivate: true
+                }))
+              );
+            },
+            fail
+          );
+        }
+
         const field = name === 'wishes' ? 'ownerId' : 'userId';
         // Batch friends to reduce listener count without requiring a new composite index.
         const filter = ids.length === 1 ? where(field, '==', ids[0]) : where(field, 'in', ids);
@@ -51,9 +77,9 @@ export default function useWishes(ownerIds, { includePrivateForUid = null } = {}
         );
       },
       setState,
-      { includePrivate }
+      { includePrivate, includeSharedPrivate }
     );
-  }, [key, attempt, includePrivateForUid]);
+  }, [key, attempt, includePrivateForUid, viewerUid]);
 
   return { ...state, retry: () => setAttempt(value => value + 1) };
 }

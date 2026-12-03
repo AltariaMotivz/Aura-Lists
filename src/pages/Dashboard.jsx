@@ -10,12 +10,13 @@ import SkeletonGrid from '../components/SkeletonGrid';
 import { ALL_LISTS_ID } from '../utils/lists';
 
 export default function Dashboard() {
-  const { userProfile } = useAuth();
+  const { currentUser, userProfile } = useAuth();
   const { friends, loadingFriends, userLists = [] } = useOutletContext();
   const [showAddFriend, setShowAddFriend] = useState(false);
   const [showAddWish, setShowAddWish] = useState(false);
   const { items, loading: loadingActivities, error: activityError, retry } = useWishes(
-    loadingFriends ? [] : friends.map(friend => friend.id)
+    loadingFriends ? [] : friends.map(friend => friend.id),
+    { viewerUid: currentUser?.uid }
   );
   const byId = new Map(friends.map(friend => [friend.id, friend]));
   const rawActivities = items
@@ -23,7 +24,7 @@ export default function Dashboard() {
     .filter(item => item.friend)
     .slice(0, 20);
   const activityFriendIds = rawActivities.map(item => item.friend.id);
-  const listsByFriend = useFriendsLists(activityFriendIds);
+  const listsByFriend = useFriendsLists(activityFriendIds, currentUser?.uid);
   const activities = rawActivities.map(item => ({
     ...item,
     ownerLists: listsByFriend[item.friend.id] || []

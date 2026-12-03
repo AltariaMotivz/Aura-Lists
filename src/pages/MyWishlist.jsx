@@ -49,9 +49,13 @@ const MyWishlist = () => {
     ? `${activeList.icon ? `${activeList.icon} ` : ''}${activeList.name}`
     : 'What lights you up?';
 
+  const sharedCount = activeList?.isPrivate ? (activeList.sharedWith?.length || 0) : 0;
+
   const headingDescription = activeList
     ? activeList.isPrivate
-      ? `Only visible to you. Hidden from your public profile and friends.`
+      ? sharedCount > 0
+        ? `Private list hidden from your public profile. Shared only with ${sharedCount} ${sharedCount === 1 ? 'person' : 'people'}.`
+        : 'Only visible to you. Hidden from your public profile and friends.'
       : `Wishes curated on your ${activeList.name} list.`
     : 'Big dreams, little obsessions, and everything in between.';
 
@@ -61,7 +65,13 @@ const MyWishlist = () => {
         <div>
           <span className="aura-eyebrow">
             {activeList?.isPrivate ? <Lock size={13} aria-hidden="true" /> : <Sparkles size={14} aria-hidden="true" />}
-            {activeList ? (activeList.isPrivate ? 'Private list' : 'Your list') : 'Your universe'}
+            {activeList
+              ? activeList.isPrivate
+                ? sharedCount > 0
+                  ? `Private · Shared with ${sharedCount}`
+                  : 'Private list'
+                : 'Your list'
+              : 'Your universe'}
           </span>
           <h2>{headingTitle}</h2>
           <p>{headingDescription}</p>
