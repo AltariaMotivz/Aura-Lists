@@ -13,55 +13,78 @@ export const AuthProvider = ({ children }) => {
   const [currentUser, setCurrentUser] = useState(null);
   const [userProfile, setUserProfile] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [profileLoading, setProfileLoading] = useState(true);
 
   useEffect(() => {
+    let activeRequest = 0;
+
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
+      const requestId = ++activeRequest;
       setCurrentUser(user);
+
       if (user) {
-        // Fetch user profile from Firestore
-        const docRef = doc(db, 'users', user.uid);
-        const docSnap = await getDoc(docRef);
-        if (docSnap.exists()) {
-          const profile = docSnap.data();
-          setUserProfile(profile);
-          // Backfill the friend-search index for accounts created before it existed.
-          const searchableArray = buildSearchableArray(profile.displayName, profile.username);
-          if (!searchableArrayMatches(profile.searchableArray, searchableArray)) {
-            updateDoc(docRef, { searchableArray })
-              .then(() => setUserProfile(previous => (previous ? { ...previous, searchableArray } : previous)))
-              .catch(() => {});
+        setProfileLoading(true);
+        try {
+          // Fetch user profile from Firestore
+          const docRef = doc(db, 'users', user.uid);
+          const docSnap = await getDoc(docRef);
+          if (requestId !== activeRequest) return;
+
+          if (docSnap.exists()) {
+            const profile = docSnap.data();
+            setUserProfile(profile);
+            // Backfill the friend-search index for accounts created before it existed.
+            const searchableArray = buildSearchableArray(profile.displayName, profile.username);
+            if (!searchableArrayMatches(profile.searchableArray, searchableArray)) {
+              updateDoc(docRef, { searchableArray })
+                .then(() => setUserProfile(previous => (previous ? { ...previous, searchableArray } : previous)))
+                .catch(() => {});
+            }
+            // Ensure hashed phone lookup is synced and scrub any legacy plaintext phoneNumber from the public user doc.
+            if (user.phoneNumber) {
+              ensurePhonePrivacySync(user.uid, user.phoneNumber, profile)
+                .then((result) => {
+                  if (!result) return;
+                  setUserProfile((previous) => {
+                    if (!previous) return previous;
+                    const next = { ...previous, discoverableByPhone: result.discoverableByPhone };
+                    if (result.scrubbedPhoneNumber) delete next.phoneNumber;
+                    return next;
+                  });
+                })
+                .catch(() => {});
+            }
+          } else {
+            setUserProfile(null);
           }
-          // Ensure hashed phone lookup is synced and scrub any legacy plaintext phoneNumber from the public user doc.
-          if (user.phoneNumber) {
-            ensurePhonePrivacySync(user.uid, user.phoneNumber, profile)
-              .then((result) => {
-                if (!result) return;
-                setUserProfile((previous) => {
-                  if (!previous) return previous;
-                  const next = { ...previous, discoverableByPhone: result.discoverableByPhone };
-                  if (result.scrubbedPhoneNumber) delete next.phoneNumber;
-                  return next;
-                });
-              })
-              .catch(() => {});
-          }
-        } else {
+        } catch {
+          if (requestId !== activeRequest) return;
           setUserProfile(null);
+        } finally {
+          if (requestId === activeRequest) {
+            setProfileLoading(false);
+            setLoading(false);
+          }
         }
       } else {
         setUserProfile(null);
+        setProfileLoading(false);
+        setLoading(false);
       }
-      setLoading(false);
     });
 
-    return unsubscribe;
+    return () => {
+      activeRequest++;
+      unsubscribe();
+    };
   }, []);
 
   const value = {
     currentUser,
     userProfile,
     setUserProfile,
-    loading
+    loading,
+    profileLoading
   };
 
   return (

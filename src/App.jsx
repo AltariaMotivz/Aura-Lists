@@ -1,5 +1,5 @@
 import React, { useState, useEffect, lazy, Suspense } from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate, Outlet } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate, Outlet, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { ThemeProvider } from './contexts/ThemeContext';
 import { db } from './firebase';
@@ -7,6 +7,8 @@ import { doc, getDoc, setDoc, collection, onSnapshot } from 'firebase/firestore'
 import useUserLists from './hooks/useUserLists';
 import { ALL_LISTS_ID } from './utils/lists';
 import AuthGateway from './components/AuthGateway';
+import ProfileSetup from './components/ProfileSetup';
+import { needsProfileSetup } from './utils/profile';
 import GlobalNav from './components/GlobalNav';
 import MobileNavigation from './components/MobileNavigation';
 import AstralSidebar from './components/AstralSidebar';
@@ -22,8 +24,28 @@ import styles from './components/AppLayout.module.css';
 
 // Protected Route Wrapper
 const PrivateRoute = ({ children }) => {
+  const { currentUser, userProfile, profileLoading } = useAuth();
+  const location = useLocation();
+  if (!currentUser) {
+    return <Navigate to="/login" state={{ from: location }} replace />;
+  }
+  if (profileLoading) {
+    return <div className="page-loading" role="status">Opening your universe…</div>;
+  }
+  if (needsProfileSetup(userProfile)) {
+    return <ProfileSetup />;
+  }
+  return children;
+};
+
+const LoginRoute = () => {
   const { currentUser } = useAuth();
-  return currentUser ? children : <Navigate to="/login" />;
+  const location = useLocation();
+  const from = location.state?.from;
+  const destination = from?.pathname && from.pathname !== '/login'
+    ? `${from.pathname}${from.search || ''}`
+    : '/';
+  return !currentUser ? <AuthGateway /> : <Navigate to={destination} replace />;
 };
 
 const AppLayout = () => {
@@ -132,13 +154,11 @@ const AppLayout = () => {
 };
 
 const AppContent = () => {
-  const { currentUser } = useAuth();
-
   return (
     <Router>
       <Suspense fallback={<div className="page-loading" role="status">Opening your universe…</div>}>
       <Routes>
-        <Route path="/login" element={!currentUser ? <AuthGateway /> : <Navigate to="/" />} />
+        <Route path="/login" element={<LoginRoute />} />
 
         <Route element={<PrivateRoute><AppLayout /></PrivateRoute>}>
           <Route path="/" element={<Dashboard />} />

@@ -451,3 +451,97 @@
     gap: 14px;
   }
 }
+
+/* --- Profile Setup Onboarding --- */
+.aura-onboarding-main {
+  justify-content: center;
+}
+
+.aura-onboarding-panel {
+  max-width: 460px;
+  width: 100%;
+  text-align: left;
+}
+
+.aura-onboarding-form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.aura-onboarding-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 0.82rem;
+  color: var(--color-text-primary);
+}
+
+.aura-onboarding-field small {
+  font-size: 0.74rem;
+  color: var(--color-text-secondary);
+}
+
+.aura-username-input {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.aura-username-input > span {
+  position: absolute;
+  left: 14px;
+  color: var(--color-text-secondary);
+  font-size: 0.92rem;
+  pointer-events: none;
+}
+
+.aura-username-input > input {
+  padding-left: 32px;
+  width: 100%;
+}
+
+.aura-onboarding-privacy {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: rgba(var(--aura-secondary-rgb), 0.08);
+  border: 1px solid rgba(var(--aura-secondary-rgb), 0.2);
+}
+
+.aura-onboarding-privacy strong {
+  display: block;
+  font-size: 0.84rem;
+  color: var(--color-text-primary);
+}
+
+.aura-onboarding-privacy p {
+  margin-top: 4px;
+  font-size: 0.75rem;
+  line-height: 1.5;
+  color: var(--color-text-secondary);
+}
+
+.aura-onboarding-signout {
+  margin-top: 18px;
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  background: none;
+  border: 0;
+  color: var(--color-text-secondary);
+  font: 500 0.8rem var(--font-body);
+  cursor: pointer;
+  padding: 8px;
+  transition: color 150ms ease;
+}
+
+.aura-onboarding-signout:hover,
+.aura-onboarding-signout:focus-visible {
+  color: var(--color-text-primary);
+}

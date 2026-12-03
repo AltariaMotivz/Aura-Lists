@@ -3,12 +3,9 @@ import WishPortal from './WishPortal';
 const ExperiencePreview = lazy(() => import('./ExperiencePreview'));
 import { EnergyToggle } from './AuraExperience';
 import { Sparkles, ArrowRight } from 'lucide-react';
-import { auth, db } from '../firebase';
+import { auth } from '../firebase';
 import { RecaptchaVerifier, signInWithPhoneNumber } from 'firebase/auth';
-import { doc, setDoc, getDoc } from 'firebase/firestore';
-import { buildSearchableArray } from '../utils/search';
 import { normalizePhoneNumber } from '../utils/phone';
-import { syncPhoneLookup } from '../utils/phoneLookup';
 
 const AuthGateway = () => {
   const [showPreview, setShowPreview] = useState(false);
@@ -70,25 +67,7 @@ const AuthGateway = () => {
     setError('');
     setLoading(true);
     try {
-      const result = await confirmationResult.confirm(verificationCode);
-      const user = result.user;
-
-      // Check if user document exists, if not create a basic one
-      const userRef = doc(db, 'users', user.uid);
-      const userSnap = await getDoc(userRef);
-      if (!userSnap.exists()) {
-        const profile = { displayName: '', username: '' };
-        await setDoc(userRef, {
-          createdAt: new Date().toISOString(),
-          discoverableByPhone: true,
-          ...profile,
-          // Always derived from the fields above so new accounts are searchable as soon as they have a name.
-          searchableArray: buildSearchableArray(profile.displayName, profile.username)
-        });
-        if (user.phoneNumber) {
-          syncPhoneLookup(user.uid, user.phoneNumber, true).catch(() => {});
-        }
-      }
+      await confirmationResult.confirm(verificationCode);
     } catch (err) {
       setError(err.message || 'Invalid verification code.');
     }
