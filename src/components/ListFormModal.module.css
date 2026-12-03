@@ -100,6 +100,50 @@
   font-size: 0.92rem;
 }
 
+.privacyRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 14px 16px;
+  border-radius: 15px;
+  background: rgba(var(--aura-secondary-rgb), 0.08);
+  border: 1px solid var(--color-border);
+}
+
+.privacyCopy {
+  flex: 1;
+  min-width: 0;
+}
+
+.privacyTitleRow {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.privacyCopy strong {
+  font-size: 0.86rem;
+  color: var(--color-text-primary);
+}
+
+.privacyCopy p {
+  margin: 5px 0 0;
+  font-size: 0.76rem;
+  line-height: 1.5;
+  color: var(--color-text-secondary);
+}
+
+.privacyIcon {
+  color: var(--color-accent-primary);
+  flex-shrink: 0;
+}
+
+.privacyIconMuted {
+  color: var(--color-text-secondary);
+  flex-shrink: 0;
+}
+
 .actions {
   display: flex;
   justify-content: flex-end;

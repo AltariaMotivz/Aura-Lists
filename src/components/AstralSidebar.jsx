@@ -13,14 +13,15 @@ import {
   MoreHorizontal,
   Pencil,
   Trash2,
-  AlertTriangle
+  AlertTriangle,
+  Lock
 } from 'lucide-react';
 import { db } from '../firebase';
 import { useAuth } from '../contexts/AuthContext';
 import {
   ALL_LISTS_ID,
   createUserList,
-  renameUserList,
+  updateUserList,
   deleteUserList,
   notifyWishToast
 } from '../utils/lists';
@@ -110,17 +111,26 @@ const AstralSidebar = ({
     };
   }, [menuList, positionMenu]);
 
-  const handleCreateList = async ({ name, icon }) => {
+  const handleCreateList = async ({ name, icon, isPrivate }) => {
     if (!currentUser) return;
-    const created = await createUserList(db, currentUser.uid, { name, icon });
+    const created = await createUserList(db, currentUser.uid, { name, icon, isPrivate });
     if (setActiveListId) setActiveListId(created.id);
-    notifyWishToast(`Created list “${created.name}”`);
+    notifyWishToast(
+      created.isPrivate
+        ? `Created private list “${created.name}”`
+        : `Created list “${created.name}”`
+    );
   };
 
-  const handleRenameList = async ({ name, icon }) => {
+  const handleEditList = async ({ name, icon, isPrivate }) => {
     if (!currentUser || !editingList) return;
-    await renameUserList(db, currentUser.uid, editingList.id, { name, icon });
-    notifyWishToast(`Renamed list to “${name}”`);
+    const visibilityChanged = Boolean(editingList.isPrivate) !== Boolean(isPrivate);
+    await updateUserList(db, currentUser.uid, editingList, { name, icon, isPrivate }, userLists);
+    notifyWishToast(
+      visibilityChanged
+        ? `“${name}” is now ${isPrivate ? 'private' : 'visible to friends'}`
+        : `Updated list “${name}”`
+    );
   };
 
   const handleConfirmDeleteList = async () => {
@@ -201,6 +211,14 @@ const AstralSidebar = ({
                     >
                       {list.icon && <span className={styles.listIcon} aria-hidden="true">{list.icon}</span>}
                       <span className={styles.listName}>{list.name}</span>
+                      {list.isPrivate && (
+                        <Lock
+                          size={11}
+                          className={styles.privateLockIcon}
+                          aria-label="Private list"
+                          title="Private — only visible to you"
+                        />
+                      )}
                     </button>
                     <button
                       type="button"
@@ -284,7 +302,7 @@ const AstralSidebar = ({
               }}
             >
               <Pencil size={14} aria-hidden="true" />
-              Rename list
+              Edit list
             </button>
             <button
               type="button"
@@ -320,7 +338,7 @@ const AstralSidebar = ({
           mode="edit"
           initialList={editingList}
           existingLists={userLists}
-          onSubmit={handleRenameList}
+          onSubmit={handleEditList}
           onClose={() => setEditingList(null)}
         />
       )}
@@ -336,6 +354,7 @@ const AstralSidebar = ({
           <h2 id="delete-list-title">Delete “{deletingList.name}”?</h2>
           <p className="aura-preview-description">
             Only this list will be removed. All of your wishes will stay safe in <strong>All Wishes</strong> and any other lists they belong to.
+            {deletingList.isPrivate ? ' Any wishes only on this list will remain private.' : ''}
           </p>
           <div className="universe-actions">
             <button

@@ -57,7 +57,8 @@ const AppLayout = () => {
 
   const { lists: userLists, loading: loadingLists } = useUserLists(currentUser?.uid, {
     autoSeed: true,
-    listsSeeded: Boolean(userProfile?.listsSeeded)
+    listsSeeded: Boolean(userProfile?.listsSeeded),
+    includePrivate: true
   });
 
   // Derive safe activeListId so deleting a list on another device never strands the user

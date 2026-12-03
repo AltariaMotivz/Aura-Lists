@@ -1,9 +1,9 @@
 import React, { useState, useId } from 'react';
-import { ArrowUpRight, ExternalLink, Edit2, Trash2, CheckCircle, ChevronDown, ChevronUp, AlertTriangle, Sparkles, RotateCcw, PackageCheck, ArchiveRestore } from 'lucide-react';
+import { ArrowUpRight, ExternalLink, Edit2, Trash2, CheckCircle, ChevronDown, ChevronUp, AlertTriangle, Sparkles, RotateCcw, PackageCheck, ArchiveRestore, Lock } from 'lucide-react';
 import { db } from '../firebase';
 import { doc, updateDoc, deleteDoc } from 'firebase/firestore';
 import { getPriorityBadgeInfo, applyPriorityChange, isValidPriority } from '../utils/priority';
-import { ALL_LISTS_ID, resolveWishLists } from '../utils/lists';
+import { ALL_LISTS_ID, resolveWishLists, isPrivateWish } from '../utils/lists';
 import AddWishModal from './AddWishModal';
 import WishListPopover from './WishListPopover';
 import Dialog from './Dialog';
@@ -199,8 +199,16 @@ const WishCard = ({
                 <span key={list.id} className={styles.listBadge}>
                   {list.icon && <span aria-hidden="true">{list.icon}</span>}
                   <span>{list.name}</span>
+                  {isOwner && list.isPrivate && (
+                    <Lock size={11} aria-label="Private list" style={{ opacity: 0.85 }} />
+                  )}
                 </span>
               ))
+            ) : isOwner && isPrivateWish(item) ? (
+              <span className={styles.listBadge}>
+                <Lock size={11} aria-hidden="true" />
+                <span>Private</span>
+              </span>
             ) : userLists.length > 0 ? (
               <span className={`${styles.listBadge} ${styles.listBadgeMuted}`}>
                 All Wishes

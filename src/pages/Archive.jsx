@@ -12,7 +12,9 @@ export default function ArchivePage() {
   const { activeListId = ALL_LISTS_ID, setActiveListId, userLists = [] } = useOutletContext();
   const [search, setSearch] = useState('');
   const [toastMessage, setToastMessage] = useState('');
-  const { items, loading, error, retry } = useWishes([currentUser?.uid]);
+  const { items, loading, error, retry } = useWishes([currentUser?.uid], {
+    includePrivateForUid: currentUser?.uid
+  });
 
   useEffect(() => {
     if (!toastMessage) return;

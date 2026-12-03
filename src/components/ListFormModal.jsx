@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Sparkles, X } from 'lucide-react';
+import { Sparkles, X, Lock, Globe } from 'lucide-react';
 import Dialog from './Dialog';
 import { LIST_ICON_PRESETS } from '../utils/lists';
 import styles from './ListFormModal.module.css';
@@ -13,6 +13,7 @@ export default function ListFormModal({
 }) {
   const [name, setName] = useState(initialList?.name || '');
   const [icon, setIcon] = useState(initialList?.icon || '');
+  const [isPrivate, setIsPrivate] = useState(Boolean(initialList?.isPrivate));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -39,10 +40,10 @@ export default function ListFormModal({
     setBusy(true);
     setError('');
     try {
-      await onSubmit({ name: trimmed, icon: icon.trim() });
+      await onSubmit({ name: trimmed, icon: icon.trim(), isPrivate });
       onClose();
     } catch {
-      setError(`Could not ${isEdit ? 'rename' : 'create'} this list. Please try again.`);
+      setError(`Could not ${isEdit ? 'update' : 'create'} this list. Please try again.`);
     } finally {
       setBusy(false);
     }
@@ -60,7 +61,7 @@ export default function ListFormModal({
             <Sparkles size={13} aria-hidden="true" />
             {isEdit ? 'Edit list' : 'New collection'}
           </span>
-          <h2 id="list-form-title">{isEdit ? 'Rename list' : 'Create a new list'}</h2>
+          <h2 id="list-form-title">{isEdit ? 'Edit list' : 'Create a new list'}</h2>
         </div>
         <button
           type="button"
@@ -82,7 +83,7 @@ export default function ListFormModal({
             className="input-field"
             value={name}
             onChange={(e) => { setName(e.target.value); if (error) setError(''); }}
-            placeholder="e.g., Cozy Home, Travel, Tech"
+            placeholder="e.g., Cozy Home, Travel, Secret Ideas"
             maxLength={36}
             required
             autoFocus
@@ -126,6 +127,36 @@ export default function ListFormModal({
             placeholder="Or type any emoji…"
             maxLength={6}
           />
+        </div>
+
+        <div className={styles.privacyRow}>
+          <div className={styles.privacyCopy}>
+            <div className={styles.privacyTitleRow}>
+              {isPrivate ? (
+                <Lock size={14} className={styles.privacyIcon} aria-hidden="true" />
+              ) : (
+                <Globe size={14} className={styles.privacyIconMuted} aria-hidden="true" />
+              )}
+              <strong id="list-privacy-label">Private list</strong>
+            </div>
+            <p id="list-privacy-desc">
+              {isPrivate
+                ? 'Only visible to you. Hidden from your public profile, friends, and activity feed.'
+                : 'Visible to friends who view your profile or follow your wishlist.'}
+            </p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            className="aura-switch"
+            aria-checked={isPrivate}
+            aria-labelledby="list-privacy-label"
+            aria-describedby="list-privacy-desc"
+            disabled={busy}
+            onClick={() => setIsPrivate(prev => !prev)}
+          >
+            <span className="aura-switch-thumb" aria-hidden="true" />
+          </button>
         </div>
 
         {error && <p role="alert" className="aura-error">{error}</p>}

@@ -8,13 +8,16 @@ export function wishTime(value) {
   return Number.isFinite(time) ? time : 0;
 }
 
-export function subscribeWishSources(ownerIds, listen, onChange) {
+export function subscribeWishSources(ownerIds, listen, onChange, { includePrivate = false } = {}) {
   const ids = [...new Set(ownerIds.filter(Boolean))];
   const sources = [];
   for (let i = 0; i < ids.length; i += 10) {
     for (const collection of ['wishes', 'wishlist']) {
       sources.push({ collection, ids: ids.slice(i, i + 10), items: [], pending: true, error: false });
     }
+  }
+  if (includePrivate && ids.length === 1) {
+    sources.push({ collection: 'privateWishes', ids: [ids[0]], items: [], pending: true, error: false });
   }
   let active = true;
   const publish = () => {

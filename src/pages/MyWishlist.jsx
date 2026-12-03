@@ -6,14 +6,16 @@ import WishlistGrid from '../components/WishlistGrid';
 import AddWishModal from '../components/AddWishModal';
 import PrioritizeOrbitModal from '../components/PrioritizeOrbitModal';
 import { ALL_LISTS_ID, wishMatchesList } from '../utils/lists';
-import { Plus, Search, Sparkles, Check, Archive, Gift } from 'lucide-react';
+import { Plus, Search, Sparkles, Check, Archive, Gift, Lock } from 'lucide-react';
 
 const MyWishlist = () => {
   const { currentUser } = useAuth();
   const { activeListId = ALL_LISTS_ID, setActiveListId, userLists = [] } = useOutletContext();
   const [search, setSearch] = useState('');
   const [toastMessage, setToastMessage] = useState('');
-  const { items, loading, error, retry } = useWishes([currentUser?.uid]);
+  const { items, loading, error, retry } = useWishes([currentUser?.uid], {
+    includePrivateForUid: currentUser?.uid
+  });
   const [showAddModal, setShowAddModal] = useState(false);
   const [showPrioritizeModal, setShowPrioritizeModal] = useState(false);
 
@@ -48,7 +50,9 @@ const MyWishlist = () => {
     : 'What lights you up?';
 
   const headingDescription = activeList
-    ? `Wishes curated on your ${activeList.name} list.`
+    ? activeList.isPrivate
+      ? `Only visible to you. Hidden from your public profile and friends.`
+      : `Wishes curated on your ${activeList.name} list.`
     : 'Big dreams, little obsessions, and everything in between.';
 
   return (
@@ -56,8 +60,8 @@ const MyWishlist = () => {
       <div className="aura-wish-heading">
         <div>
           <span className="aura-eyebrow">
-            <Sparkles size={14} aria-hidden="true" />
-            {activeList ? 'Your list' : 'Your universe'}
+            {activeList?.isPrivate ? <Lock size={13} aria-hidden="true" /> : <Sparkles size={14} aria-hidden="true" />}
+            {activeList ? (activeList.isPrivate ? 'Private list' : 'Your list') : 'Your universe'}
           </span>
           <h2>{headingTitle}</h2>
           <p>{headingDescription}</p>

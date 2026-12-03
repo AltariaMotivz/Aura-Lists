@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { FolderInput, CopyPlus, ArrowRightLeft, Check } from 'lucide-react';
+import { FolderInput, CopyPlus, ArrowRightLeft, Check, Lock } from 'lucide-react';
 import { db } from '../firebase';
 import {
   ALL_LISTS_ID,
@@ -228,6 +228,7 @@ export default function WishListPopover({
                         <span className={styles.listRowLeft}>
                           {list.icon && <span aria-hidden="true">{list.icon}</span>}
                           <span className={styles.listRowName}>{list.name}</span>
+                          {list.isPrivate && <Lock size={11} aria-label="Private" style={{ opacity: 0.75, flexShrink: 0 }} />}
                         </span>
                         {isSameCurrent && <span className={styles.statusPill}>Current</span>}
                       </button>
@@ -268,6 +269,7 @@ export default function WishListPopover({
                               </span>
                               {list.icon && <span aria-hidden="true">{list.icon}</span>}
                               <span className={styles.listRowName}>{list.name}</span>
+                              {list.isPrivate && <Lock size={11} aria-label="Private" style={{ opacity: 0.75, flexShrink: 0 }} />}
                             </span>
                             {alreadyOn && <span className={styles.statusPill}>On list</span>}
                           </button>

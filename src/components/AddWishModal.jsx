@@ -1,14 +1,18 @@
 import React, { useState } from 'react';
-import { Check } from 'lucide-react';
+import { Check, Lock } from 'lucide-react';
 import { db } from '../firebase';
-import { collection, addDoc, doc, updateDoc } from 'firebase/firestore';
+import { collection, addDoc } from 'firebase/firestore';
 import { applyPriorityChange, isValidPriority } from '../utils/priority';
 import {
   ALL_LISTS_ID,
   STARTER_LISTS,
   getEffectiveListIds,
   getDefaultSelectedListIds,
-  buildWishListFields
+  buildWishListFields,
+  isPrivateWish,
+  shouldWishBePrivate,
+  privateWishesCollectionPath,
+  persistWishListMutation
 } from '../utils/lists';
 import Dialog from './Dialog';
 import { useAuth } from '../contexts/AuthContext';
@@ -70,7 +74,9 @@ const AddWishModal = ({
 
     try {
       const parsedPriority = formData.priority !== '' ? Number(formData.priority) : null;
-      const listFields = buildWishListFields(selectedListIds, availableLists);
+      const listFields = buildWishListFields(selectedListIds, availableLists, {
+        wasPrivate: isPrivateWish(initialData)
+      });
       const dataToSave = {
         name: formData.name,
         link: formData.link,
@@ -82,28 +88,35 @@ const AddWishModal = ({
       };
 
       if (initialData && initialData.id) {
-        // Edit mode
-        const collectionName = initialData.collectionName || 'wishes';
-        const itemRef = doc(db, collectionName, initialData.id);
-        await updateDoc(itemRef, dataToSave);
+        // Edit mode (migrates between public wishes and owner privateWishes if privacy changed)
+        const saved = await persistWishListMutation(db, currentUser.uid, initialData, dataToSave);
 
         // If priority changed, shift other items so no duplicate ranks exist
         if (parsedPriority !== (initialData.priority || null)) {
-          await applyPriorityChange(db, allWishes, initialData.id, parsedPriority);
+          const updatedAllWishes = allWishes.map(w =>
+            w.id === initialData.id ? { ...w, collectionName: saved.collectionName, isPrivate: saved.isPrivate } : w
+          );
+          await applyPriorityChange(db, updatedAllWishes, initialData.id, parsedPriority);
         }
       } else {
         // Add mode
+        const targetCollection = listFields.isPrivate
+          ? privateWishesCollectionPath(currentUser.uid)
+          : 'wishes';
         const newItem = {
           ...dataToSave,
           ownerId: currentUser.uid,
           createdAt: new Date().toISOString(),
           purchased: false
         };
-        const newDocRef = await addDoc(collection(db, 'wishes'), newItem);
+        const newDocRef = await addDoc(collection(db, targetCollection), newItem);
 
         // If newly created item was given a priority, shift any collisions
         if (isValidPriority(parsedPriority)) {
-          const augmentedWishes = [...allWishes, { ...newItem, id: newDocRef.id }];
+          const augmentedWishes = [
+            ...allWishes,
+            { ...newItem, id: newDocRef.id, collectionName: targetCollection }
+          ];
           await applyPriorityChange(db, augmentedWishes, newDocRef.id, parsedPriority);
         }
       }
@@ -151,11 +164,17 @@ const AddWishModal = ({
                 >
                   {list.icon && <span aria-hidden="true">{list.icon}</span>}
                   <span>{list.name}</span>
+                  {list.isPrivate && <Lock size={11} aria-label="Private list" style={{ opacity: 0.85 }} />}
                   {isSelected && <Check size={13} className={styles.checkIcon} aria-hidden="true" />}
                 </button>
               );
             })}
           </div>
+          {shouldWishBePrivate(selectedListIds, availableLists, { wasPrivate: isPrivateWish(initialData) }) && (
+            <p style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', marginTop: '8px', fontSize: '0.76rem', color: 'var(--color-accent-primary)' }}>
+              <Lock size={12} aria-hidden="true" /> Only visible to you — hidden from friends and your public profile.
+            </p>
+          )}
         </div>
 
         <div>

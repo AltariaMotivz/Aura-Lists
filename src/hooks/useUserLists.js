@@ -1,25 +1,46 @@
 import { useEffect, useRef, useState } from 'react';
 import { collection, onSnapshot } from 'firebase/firestore';
 import { db } from '../firebase';
-import { STARTER_LISTS, sortUserLists, seedStarterLists } from '../utils/lists';
+import {
+  STARTER_LISTS,
+  sortUserLists,
+  seedStarterLists,
+  privateListsCollectionPath
+} from '../utils/lists';
 
 /**
- * Subscribes to `users/{userId}/lists`.
+ * Subscribes to `users/{userId}/lists` (and, when `includePrivate` is true for the owner,
+ * also `users/{userId}/privateLists`).
  * - For the signed-in owner (`autoSeed: true`), automatically seeds the 3 default
- *   starter lists ("Holiday", "Birthday", "Everyday") if the user has no lists yet
+ *   starter lists ("Holiday", "Birthday", "Everyday") if the user has no public lists yet
  *   and hasn't already been seeded.
- * - For read-only friend views (`autoSeed: false`), falls back to virtual starter lists
- *   when the friend hasn't migrated/created lists yet so legacy wishes still resolve.
+ * - For read-only friend views (`autoSeed: false`, `includePrivate: false`), reads ONLY
+ *   public lists and falls back to virtual starter lists when the friend hasn't migrated yet.
  */
-export default function useUserLists(userId, { autoSeed = false, listsSeeded = false } = {}) {
+export default function useUserLists(
+  userId,
+  { autoSeed = false, listsSeeded = false, includePrivate = false } = {}
+) {
   const [state, setState] = useState({ userId: null, lists: [], loading: Boolean(userId), error: false });
   const seededForUidRef = useRef(null);
 
   useEffect(() => {
     if (!userId) return;
 
+    let publicDocs = [];
+    let privateDocs = [];
+    let publicReady = false;
+    let privateReady = !includePrivate;
+    let hasError = false;
+
+    const publish = () => {
+      if (!publicReady || !privateReady) return;
+      const merged = sortUserLists([...publicDocs, ...privateDocs]);
+      setState({ userId, lists: merged, loading: false, error: hasError });
+    };
+
     const listsRef = collection(db, 'users', userId, 'lists');
-    const unsubscribe = onSnapshot(
+    const unsubPublic = onSnapshot(
       listsRef,
       (snapshot) => {
         if (snapshot.empty) {
@@ -28,38 +49,61 @@ export default function useUserLists(userId, { autoSeed = false, listsSeeded = f
             seedStarterLists(db, userId).catch((err) => {
               console.error('Failed to seed starter lists:', err);
               seededForUidRef.current = null;
-              setState({ userId, lists: sortUserLists(STARTER_LISTS), loading: false, error: true });
+              publicDocs = sortUserLists(STARTER_LISTS);
+              publicReady = true;
+              hasError = true;
+              publish();
             });
             return;
           }
-          setState({
-            userId,
-            lists: autoSeed ? [] : sortUserLists(STARTER_LISTS),
-            loading: false,
-            error: false
-          });
+          publicDocs = autoSeed ? [] : sortUserLists(STARTER_LISTS);
+          publicReady = true;
+          publish();
           return;
         }
 
-        const docs = snapshot.docs.map(d => ({
-          ...d.data(),
-          id: d.id
-        }));
-        setState({ userId, lists: sortUserLists(docs), loading: false, error: false });
+        publicDocs = snapshot.docs
+          .map(d => ({ ...d.data(), id: d.id, isPrivate: Boolean(d.data()?.isPrivate) }))
+          .filter(list => includePrivate || !list.isPrivate);
+        publicReady = true;
+        publish();
       },
       (err) => {
         console.error('Error fetching user lists:', err);
-        setState({
-          userId,
-          lists: sortUserLists(STARTER_LISTS),
-          loading: false,
-          error: true
-        });
+        publicDocs = sortUserLists(STARTER_LISTS);
+        publicReady = true;
+        hasError = true;
+        publish();
       }
     );
 
-    return () => unsubscribe();
-  }, [userId, autoSeed, listsSeeded]);
+    let unsubPrivate = null;
+    if (includePrivate) {
+      unsubPrivate = onSnapshot(
+        collection(db, privateListsCollectionPath(userId)),
+        (snapshot) => {
+          privateDocs = snapshot.docs.map(d => ({
+            ...d.data(),
+            id: d.id,
+            isPrivate: true
+          }));
+          privateReady = true;
+          publish();
+        },
+        (err) => {
+          console.error('Error fetching private lists:', err);
+          privateDocs = [];
+          privateReady = true;
+          publish();
+        }
+      );
+    }
+
+    return () => {
+      unsubPublic();
+      if (unsubPrivate) unsubPrivate();
+    };
+  }, [userId, autoSeed, listsSeeded, includePrivate]);
 
   if (!userId) {
     return { lists: [], loading: false, error: false };

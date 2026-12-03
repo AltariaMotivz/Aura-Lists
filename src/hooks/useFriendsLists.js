@@ -22,7 +22,11 @@ export default function useFriendsLists(friendIds = []) {
         (snapshot) => {
           const resolved = snapshot.empty
             ? sortUserLists(STARTER_LISTS)
-            : sortUserLists(snapshot.docs.map(d => ({ ...d.data(), id: d.id })));
+            : sortUserLists(
+                snapshot.docs
+                  .map(d => ({ ...d.data(), id: d.id }))
+                  .filter(list => list.isPrivate !== true)
+              );
           setListsByUser(prev => ({ ...prev, [uid]: resolved }));
         },
         () => {

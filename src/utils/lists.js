@@ -1,9 +1,9 @@
 export const ALL_LISTS_ID = 'all';
 
 export const STARTER_LISTS = [
-  { id: 'holiday', name: 'Holiday', icon: '🎄', isDefault: true, order: 0 },
-  { id: 'birthday', name: 'Birthday', icon: '🎂', isDefault: true, order: 1 },
-  { id: 'everyday', name: 'Everyday', icon: '✨', isDefault: true, order: 2 }
+  { id: 'holiday', name: 'Holiday', icon: '🎄', isDefault: true, isPrivate: false, order: 0 },
+  { id: 'birthday', name: 'Birthday', icon: '🎂', isDefault: true, isPrivate: false, order: 1 },
+  { id: 'everyday', name: 'Everyday', icon: '✨', isDefault: true, isPrivate: false, order: 2 }
 ];
 
 export const LIST_ICON_PRESETS = [
@@ -11,6 +11,34 @@ export const LIST_ICON_PRESETS = [
 ];
 
 const STARTER_ORDER = new Map(STARTER_LISTS.map(list => [list.id, list.order]));
+
+export const privateListsCollectionPath = (uid) => `users/${uid}/privateLists`;
+export const privateWishesCollectionPath = (uid) => `users/${uid}/privateWishes`;
+
+/**
+ * Returns true if a wish currently lives in the owner-only privateWishes collection
+ * or is flagged as private.
+ */
+export function isPrivateWish(wish) {
+  if (!wish) return false;
+  if (wish.isPrivate === true) return true;
+  return typeof wish.collectionName === 'string' && wish.collectionName.endsWith('/privateWishes');
+}
+
+/**
+ * Determines whether a wish assigned to `listIds` should be stored privately.
+ * - If every resolved list is private (and at least one list matches), it is private.
+ * - If any assigned list is public, the wish is visible on that public list (not private).
+ * - If no lists remain (e.g. after deleting a list), preserve `wasPrivate` so deleting
+ *   a private list never accidentally exposes private wishes publicly.
+ */
+export function shouldWishBePrivate(listIds = [], lists = [], { wasPrivate = false } = {}) {
+  const deduped = [...new Set((Array.isArray(listIds) ? listIds : []).filter(Boolean))];
+  const byId = new Map(lists.map(list => [list.id, list]));
+  const matched = deduped.map(id => byId.get(id)).filter(Boolean);
+  if (matched.length === 0) return Boolean(wasPrivate);
+  return matched.every(list => Boolean(list.isPrivate));
+}
 
 /**
  * Sorts a user's lists: starter lists in canonical order first,
@@ -74,12 +102,11 @@ export function resolveWishLists(wish, lists = []) {
 
 /**
  * Formats the eyebrow list badge label for a wish on the Dashboard activity feed
- * (e.g. "Holiday" or "Holiday · Birthday").
- * Legacy fallback: wishes without an array `listIds` resolve to the owner's
- * "Holiday" list name (defaulting to "Holiday").
+ * (e.g. "Holiday" or "Holiday · Birthday"). Never exposes private list names.
  */
 export function formatActivityListBadge(wish, ownerLists = []) {
-  const catalog = ownerLists.length > 0 ? ownerLists : STARTER_LISTS;
+  const rawCatalog = ownerLists.length > 0 ? ownerLists : STARTER_LISTS;
+  const catalog = rawCatalog.filter(list => !list.isPrivate);
   if (!Array.isArray(wish?.listIds)) {
     const holidayId = findHolidayListId(catalog);
     const holidayList = holidayId ? catalog.find(list => list.id === holidayId) : null;
@@ -116,7 +143,7 @@ export function wishMatchesList(wish, activeListId, lists = []) {
 /**
  * Smart default list selection when opening "Add a wish":
  * - If viewing a specific list, pre-select that list.
- * - If viewing "All Wishes", default to "Everyday" (falling back to first list).
+ * - If viewing "All Wishes", default to "Everyday" (falling back to first public list, then first list).
  */
 export function getDefaultSelectedListIds(activeListId, lists = []) {
   if (activeListId && activeListId !== ALL_LISTS_ID && lists.some(list => list.id === activeListId)) {
@@ -124,6 +151,8 @@ export function getDefaultSelectedListIds(activeListId, lists = []) {
   }
   const everydayId = findEverydayListId(lists);
   if (everydayId) return [everydayId];
+  const firstPublic = lists.find(list => !list.isPrivate);
+  if (firstPublic?.id) return [firstPublic.id];
   return lists[0]?.id ? [lists[0].id] : [];
 }
 
@@ -172,18 +201,33 @@ export function computeListIdsAfterListDelete(wish, deletedListId, lists = []) {
 }
 
 /**
- * Builds the Firestore update payload (`listIds`, plus synced `theme` & `tags`
- * for backward compatibility with older UI components).
+ * Builds the Firestore update payload (`listIds`, `isPrivate`, plus synced `theme` & `tags`).
+ * When a wish is public (`isPrivate: false`), only public list names are written to
+ * `theme` and `tags` so private list names never leak to friends.
  */
-export function buildWishListFields(nextListIds = [], lists = []) {
+export function buildWishListFields(nextListIds = [], lists = [], { wasPrivate = false } = {}) {
   const deduped = [...new Set(nextListIds.filter(Boolean))];
   const byId = new Map(lists.map(list => [list.id, list]));
   const matched = deduped.map(id => byId.get(id)).filter(Boolean);
+  const isPrivate = shouldWishBePrivate(deduped, lists, { wasPrivate });
+  const visibleMatched = isPrivate ? matched : matched.filter(list => !list.isPrivate);
   return {
     listIds: deduped,
-    theme: matched[0]?.name || 'Wish',
-    tags: matched.map(list => list.name)
+    isPrivate,
+    theme: visibleMatched[0]?.name || 'Wish',
+    tags: visibleMatched.map(list => list.name)
   };
+}
+
+/**
+ * Strips client-only transient metadata (`id`, `collectionName`) before writing
+ * a full wish document when migrating it between `wishes` and `users/{uid}/privateWishes`.
+ */
+export function stripWishMeta(wish = {}) {
+  const copy = { ...wish };
+  delete copy.id;
+  delete copy.collectionName;
+  return copy;
 }
 
 /**
@@ -199,6 +243,58 @@ export function notifyWishToast(message) {
    Firestore Operations (lazy-imported so pure helpers run cleanly in Node)
    ========================================================================= */
 
+async function commitOperationsInBatches(db, operations) {
+  if (!operations.length) return;
+  const { writeBatch } = await import('firebase/firestore');
+  const MAX_BATCH_OPS = 400; // safely under Firestore's 500-op batch limit
+  let batch = writeBatch(db);
+  let count = 0;
+
+  for (const op of operations) {
+    const cost = op.type === 'move' ? 2 : 1;
+    if (count + cost > MAX_BATCH_OPS) {
+      await batch.commit();
+      batch = writeBatch(db);
+      count = 0;
+    }
+    if (op.type === 'set') {
+      batch.set(op.ref, op.data, op.options || {});
+    } else if (op.type === 'update') {
+      batch.update(op.ref, op.data);
+    } else if (op.type === 'delete') {
+      batch.delete(op.ref);
+    } else if (op.type === 'move') {
+      batch.set(op.toRef, op.data);
+      batch.delete(op.fromRef);
+    }
+    count += cost;
+  }
+
+  if (count > 0) {
+    await batch.commit();
+  }
+}
+
+async function fetchAllOwnerWishes(db, uid) {
+  const { collection, query, where, getDocs } = await import('firebase/firestore');
+  const publicPath = 'wishes';
+  const privatePath = privateWishesCollectionPath(uid);
+
+  const [publicSnap, privateSnap] = await Promise.all([
+    getDocs(query(collection(db, publicPath), where('ownerId', '==', uid))),
+    getDocs(collection(db, privatePath))
+  ]);
+
+  const docs = [];
+  publicSnap.forEach(d => {
+    docs.push({ id: d.id, ref: d.ref, collectionName: publicPath, data: d.data(), isPrivateDoc: false });
+  });
+  privateSnap.forEach(d => {
+    docs.push({ id: d.id, ref: d.ref, collectionName: privatePath, data: d.data(), isPrivateDoc: true });
+  });
+  return docs;
+}
+
 export async function seedStarterLists(db, uid) {
   if (!uid) return [];
   const { doc, writeBatch } = await import('firebase/firestore');
@@ -211,7 +307,8 @@ export async function seedStarterLists(db, uid) {
       name: starter.name,
       icon: starter.icon,
       createdAt: now,
-      isDefault: true
+      isDefault: true,
+      isPrivate: false
     };
     batch.set(doc(db, 'users', uid, 'lists', starter.id), payload, { merge: true });
     return payload;
@@ -222,17 +319,19 @@ export async function seedStarterLists(db, uid) {
   return seeded;
 }
 
-export async function createUserList(db, uid, { name, icon = '' }) {
+export async function createUserList(db, uid, { name, icon = '', isPrivate = false }) {
   const trimmedName = (name || '').trim();
   if (!uid || !trimmedName) throw new Error('List name is required.');
   const { collection, doc, setDoc } = await import('firebase/firestore');
-  const listRef = doc(collection(db, 'users', uid, 'lists'));
+  const targetCollection = isPrivate ? privateListsCollectionPath(uid) : `users/${uid}/lists`;
+  const listRef = doc(collection(db, targetCollection));
   const payload = {
     id: listRef.id,
     name: trimmedName,
     icon: (icon || '').trim(),
     createdAt: new Date().toISOString(),
-    isDefault: false
+    isDefault: false,
+    isPrivate: Boolean(isPrivate)
   };
   await setDoc(listRef, payload);
   return payload;
@@ -249,63 +348,164 @@ export async function renameUserList(db, uid, listId, { name, icon = '' }) {
 }
 
 /**
- * Deletes a list document from `users/{uid}/lists/{listId}` and removes `listId`
- * from every wish referencing it. NEVER deletes any wishes.
+ * Updates a list's name, icon, and/or privacy setting.
+ * When `isPrivate` changes, atomically moves the list doc between `users/{uid}/lists`
+ * and `users/{uid}/privateLists`, and migrates any affected wishes between `wishes`
+ * and `users/{uid}/privateWishes` so Firestore security rules stay strictly enforced.
+ */
+export async function updateUserList(db, uid, existingList, { name, icon = '', isPrivate }, allLists = []) {
+  const trimmedName = (name || '').trim();
+  if (!uid || !existingList?.id || !trimmedName) throw new Error('List name is required.');
+  const { doc, updateDoc } = await import('firebase/firestore');
+
+  const wasPrivate = Boolean(existingList.isPrivate);
+  const nextPrivate = isPrivate === undefined ? wasPrivate : Boolean(isPrivate);
+  const cleanedIcon = (icon || '').trim();
+  const listId = existingList.id;
+
+  if (wasPrivate === nextPrivate) {
+    const colPath = nextPrivate ? privateListsCollectionPath(uid) : `users/${uid}/lists`;
+    await updateDoc(doc(db, colPath, listId), {
+      name: trimmedName,
+      icon: cleanedIcon
+    });
+    return { ...existingList, name: trimmedName, icon: cleanedIcon, isPrivate: nextPrivate };
+  }
+
+  const nextList = {
+    ...existingList,
+    id: listId,
+    name: trimmedName,
+    icon: cleanedIcon,
+    isPrivate: nextPrivate
+  };
+  const nextLists = allLists.map(l => (l.id === listId ? nextList : l));
+
+  const fromListRef = doc(db, wasPrivate ? privateListsCollectionPath(uid) : `users/${uid}/lists`, listId);
+  const toListRef = doc(db, nextPrivate ? privateListsCollectionPath(uid) : `users/${uid}/lists`, listId);
+
+  const operations = [{ type: 'move', fromRef: fromListRef, toRef: toListRef, data: nextList }];
+  const ownerWishes = await fetchAllOwnerWishes(db, uid);
+  const privateWishPath = privateWishesCollectionPath(uid);
+
+  for (const wishEntry of ownerWishes) {
+    const effectiveIds = getEffectiveListIds(wishEntry.data, allLists);
+    if (!effectiveIds.includes(listId)) continue;
+
+    const fields = buildWishListFields(effectiveIds, nextLists, { wasPrivate: wishEntry.isPrivateDoc });
+    const nextIsPrivate = fields.isPrivate;
+
+    if (nextIsPrivate !== wishEntry.isPrivateDoc) {
+      const targetPath = nextIsPrivate ? privateWishPath : 'wishes';
+      operations.push({
+        type: 'move',
+        fromRef: wishEntry.ref,
+        toRef: doc(db, targetPath, wishEntry.id),
+        data: { ...stripWishMeta(wishEntry.data), ...fields, ownerId: wishEntry.data.ownerId || uid }
+      });
+    } else {
+      operations.push({
+        type: 'update',
+        ref: wishEntry.ref,
+        data: fields
+      });
+    }
+  }
+
+  await commitOperationsInBatches(db, operations);
+  return nextList;
+}
+
+/**
+ * Deletes a list document from `users/{uid}/lists` or `users/{uid}/privateLists`
+ * and removes `listId` from every wish referencing it. NEVER deletes any wishes.
+ * Wishes that were private remain private even if `listIds` becomes empty.
  */
 export async function deleteUserList(db, uid, listId, lists = []) {
   if (!uid || !listId) return;
-  const { collection, query, where, getDocs, doc, writeBatch } = await import('firebase/firestore');
+  const { doc } = await import('firebase/firestore');
 
+  const targetList = lists.find(list => list.id === listId);
   const remainingLists = lists.filter(list => list.id !== listId);
-  const wishesSnap = await getDocs(query(collection(db, 'wishes'), where('ownerId', '==', uid)));
+  const ownerWishes = await fetchAllOwnerWishes(db, uid);
+  const privateWishPath = privateWishesCollectionPath(uid);
 
-  const pendingUpdates = [];
-  wishesSnap.forEach(wishDoc => {
-    const data = wishDoc.data();
-    const nextListIds = computeListIdsAfterListDelete(data, listId, lists);
-    if (nextListIds !== null) {
-      pendingUpdates.push({
-        ref: wishDoc.ref,
-        fields: buildWishListFields(nextListIds, remainingLists)
+  const operations = [];
+  for (const wishEntry of ownerWishes) {
+    const nextListIds = computeListIdsAfterListDelete(wishEntry.data, listId, lists);
+    if (nextListIds === null) continue;
+
+    const fields = buildWishListFields(nextListIds, remainingLists, { wasPrivate: wishEntry.isPrivateDoc });
+    const nextIsPrivate = fields.isPrivate;
+
+    if (nextIsPrivate !== wishEntry.isPrivateDoc) {
+      const targetPath = nextIsPrivate ? privateWishPath : 'wishes';
+      operations.push({
+        type: 'move',
+        fromRef: wishEntry.ref,
+        toRef: doc(db, targetPath, wishEntry.id),
+        data: { ...stripWishMeta(wishEntry.data), ...fields, ownerId: wishEntry.data.ownerId || uid }
+      });
+    } else {
+      operations.push({
+        type: 'update',
+        ref: wishEntry.ref,
+        data: fields
       });
     }
+  }
+
+  const listCollectionPath = targetList?.isPrivate
+    ? privateListsCollectionPath(uid)
+    : `users/${uid}/lists`;
+  operations.push({
+    type: 'delete',
+    ref: doc(db, listCollectionPath, listId)
   });
 
-  // Commit in safe batches (Firestore max 500 ops per batch)
-  const CHUNK_SIZE = 400;
-  for (let i = 0; i < pendingUpdates.length; i += CHUNK_SIZE) {
-    const batch = writeBatch(db);
-    const slice = pendingUpdates.slice(i, i + CHUNK_SIZE);
-    for (const item of slice) {
-      batch.update(item.ref, item.fields);
-    }
-    if (i + CHUNK_SIZE >= pendingUpdates.length) {
-      batch.delete(doc(db, 'users', uid, 'lists', listId));
-    }
-    await batch.commit();
+  await commitOperationsInBatches(db, operations);
+}
+
+/**
+ * Persists a wish update (for edit, move, or copy), atomically migrating the document
+ * between `wishes` and `users/{uid}/privateWishes` whenever its privacy changes.
+ * Returns `{ id, collectionName, isPrivate }`.
+ */
+export async function persistWishListMutation(db, uid, wish, fields) {
+  const { doc, updateDoc, writeBatch } = await import('firebase/firestore');
+  const currentPath = wish.collectionName || 'wishes';
+  const currentlyPrivate = isPrivateWish(wish);
+  const nextPrivate = Boolean(fields.isPrivate);
+  const ownerId = wish.ownerId || uid;
+  const targetPath = nextPrivate ? privateWishesCollectionPath(ownerId) : 'wishes';
+
+  if (currentlyPrivate === nextPrivate) {
+    await updateDoc(doc(db, currentPath, wish.id), fields);
+    return { id: wish.id, collectionName: currentPath, isPrivate: nextPrivate };
   }
 
-  if (pendingUpdates.length === 0) {
-    const batch = writeBatch(db);
-    batch.delete(doc(db, 'users', uid, 'lists', listId));
-    await batch.commit();
-  }
+  const batch = writeBatch(db);
+  batch.set(doc(db, targetPath, wish.id), {
+    ...stripWishMeta(wish),
+    ...fields,
+    ownerId
+  });
+  batch.delete(doc(db, currentPath, wish.id));
+  await batch.commit();
+
+  return { id: wish.id, collectionName: targetPath, isPrivate: nextPrivate };
 }
 
 export async function moveWishToList(db, wish, activeListId, targetListId, lists = []) {
-  const { doc, updateDoc } = await import('firebase/firestore');
   const nextListIds = computeMoveListIds(wish, activeListId, targetListId, lists);
-  const fields = buildWishListFields(nextListIds, lists);
-  const collectionName = wish.collectionName || 'wishes';
-  await updateDoc(doc(db, collectionName, wish.id), fields);
+  const fields = buildWishListFields(nextListIds, lists, { wasPrivate: isPrivateWish(wish) });
+  await persistWishListMutation(db, wish.ownerId, wish, fields);
   return nextListIds;
 }
 
 export async function copyWishToLists(db, wish, targetListIds, lists = []) {
-  const { doc, updateDoc } = await import('firebase/firestore');
   const nextListIds = computeCopyListIds(wish, targetListIds, lists);
-  const fields = buildWishListFields(nextListIds, lists);
-  const collectionName = wish.collectionName || 'wishes';
-  await updateDoc(doc(db, collectionName, wish.id), fields);
+  const fields = buildWishListFields(nextListIds, lists, { wasPrivate: isPrivateWish(wish) });
+  await persistWishListMutation(db, wish.ownerId, wish, fields);
   return nextListIds;
 }

@@ -48,6 +48,16 @@ service cloud.firestore {
         allow read: if true;
         allow create, update, delete: if isOwner(userId);
       }
+
+      // Private Lists subcollection: strictly visible & writable only by the owner
+      match /privateLists/{listId} {
+        allow read, write: if isOwner(userId);
+      }
+
+      // Private Wishes subcollection: strictly visible & writable only by the owner
+      match /privateWishes/{wishId} {
+        allow read, write: if isOwner(userId);
+      }
     }
 
     // Usernames collection (for uniqueness check)

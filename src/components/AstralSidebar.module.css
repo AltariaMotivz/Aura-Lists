@@ -159,6 +159,12 @@
   flex-shrink: 0;
 }
 
+.privateLockIcon {
+  color: var(--color-accent-primary);
+  flex-shrink: 0;
+  opacity: 0.85;
+}
+
 .listName {
   white-space: nowrap;
   overflow: hidden;
